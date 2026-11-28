@@ -31,21 +31,20 @@
 \setlength{\parindent}{0pt}
 
 \title{\textbf{Distilling Unsupervised Representations into Small Models}\\
-\large A Controlled Comparison of VICReg and DINO Feature Distillation on EuroSAT}
-\author{Alexandre X. Falc\~ao}
-\date{November 2026}
+\large UNICAMP - Unsupervised Learning (MO433) Final Project}
+\author{Augusto José Peterlevitz}
+\date{December 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
 This study compares direct self-supervised learning with cross-architecture
-distillation as routes to compact convolutional image representations. We
-evaluate two width-scaled convolutional students (0.296M and 1.182M
-parameters) on EuroSAT RGB. Each is either trained from scratch with VICReg
+distillation as routes to compact convolutional image representations. Two convolutional students with different sizes (0.296M and 1.182M
+parameters) were evaluated on EuroSAT RGB. Each is either trained from scratch with VICReg
 or distilled from a frozen, ImageNet-pretrained DINO ViT-S/16; a random
-initialization and the teacher itself provide reference points. All student
-training uses the same 100-epoch, 33,700-step budget, and frozen features are
+initialization without training and the teacher itself were provide reference baselines. All student
+training uses the same 100-epoch and frozen features are
 evaluated with identical label subsets and linear SVM probes. Distillation
 improves linear-probe accuracy over VICReg by 3.15--3.21 percentage points
 (pp) for the small student and 2.29--2.69 pp for the larger student across
@@ -74,94 +73,35 @@ different architecture.
 
 The practical question is not only whether a student can imitate a large
 teacher, but whether that extra teacher-dependent stage is better than
-training the same small encoder directly. We compare these two choices with
-two convolutional student sizes and four labeled-data fractions. We use
+training the same small encoder directly. In this work, it was compare these two choices with
+two convolutional student sizes and four labeled-data fractions from the dataset
 EuroSAT, a remote-sensing dataset, rather than an ImageNet-derived dataset;
 the teacher was pretrained on ImageNet-1K, so the usual direct overlap
-concern is reduced. Our main result is that DINO-feature distillation
+concern is reduced. The main result here  is that DINO-feature distillation
 outperforms VICReg on the tested linear probes for both students, with the
 gain generally larger for the smaller model. This is an accuracy result,
 not a claim that distillation has a lower total compute cost.
 
-\section{Related work}
-
-Contrastive approaches such as SimCLR use agreement between independently
-augmented views and benefit from strong augmentations and large negative
-sets \cite{simclr}. BYOL removes explicit negatives with an online/target
-network and an exponential moving average \cite{byol}. DINO uses a
-teacher--student self-distillation objective with centering and sharpening;
-its ViT variant is the teacher used here \cite{dino}. VICReg instead
-combines invariance, variance, and covariance terms and is the direct
-training objective in our comparison \cite{vicreg}. Other relevant
-self-supervised approaches include I-JEPA, which predicts target
-representations for masked regions, and MAE, which reconstructs masked
-image patches \cite{ijepa,mae}. These works establish strong ways to learn
-representations, but do not by themselves answer whether a given small
-convnet is better off being trained directly or inheriting a frozen
-representation.
-
-Knowledge distillation was introduced as a way to transfer information
-from a larger model to a smaller one \cite{hinton}. Self-supervised
-distillation adapts this idea without labels. SEED transfers a teacher's
-similarity distribution over instances \cite{seed}; CompRess matches
-relative similarities in the teacher's embedding space \cite{compress};
-and DisCo transfers a teacher's final embedding to lightweight models
-\cite{disco}. These studies demonstrate that self-supervised knowledge can
-benefit smaller encoders. Cross-architecture work such as RepViT-SAM also
-explores transferring knowledge from a transformer-based vision encoder
-to a compact convolutional image encoder \cite{repvitsam}. The present
-comparison asks a complementary, controlled question: on the same
-unlabeled data and fixed student budget, does this ViT-to-convnet transfer
-beat a strong direct convnet baseline? Unlike a distillation-only study,
-we include random initialization, direct VICReg, the teacher, two student
-sizes, label-efficiency curves, and a projector ablation. The comparison
-still changes both supervision source and objective (VICReg versus cosine
-feature matching), a limitation discussed below.
-
 \section{Experimental setup}
 
-\subsection{Data and evaluation protocol}
+\subsection{Dataset}
 
-EuroSAT RGB contains 27,000 images from 10 land-cover classes
-\cite{eurosat}. We made one stratified 80/20 split using random state 42:
+The dataset used in this study was EuroSAT RGB, which contains contains 27,000 images from 10 land-cover classes
+\cite{eurosat}, see Figure \ref{fig:data-samples}. The data was stratified 80/20 split using random state 42:
 21,600 images were used for unlabeled training and labeled probes, and
 5,400 were held out for testing. All 21,600 training images were available
 without labels to VICReg and distillation. Labels from this training
 partition were used only for the probes. The fixed test partition was
 never used for training or hyperparameter selection.
 
-For probing, stratified training subsets were generated at 1\%, 10\%, 50\%,
-and 100\%, with three subset draws at each fraction. The same saved indices
-were used for every encoder; the 100\% subset is identical across draws
-and is counted once per seed in the reported aggregation. Student means
-average across training seeds and, below 100\%, the three fixed subset
-draws; standard deviations are across the per-seed averages. The small
-student uses seeds 42, 43, and 44; the larger student uses seeds 42 and 43.
-Consequently, the larger-model spread is based on only two training seeds
-and is not a precise estimate of run-to-run uncertainty.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{figures/eurosat_samples.png}
+    \caption{Samples for each class from EuroSAT RGB dataset.}
+    \label{fig:data-samples}
+\end{figure}
 
 \subsection{Encoders and training}
-
-The student is a custom convolutional encoder with a 3$\times$3,
-stride-1 stem; batch normalization and ReLU; four two-convolution stages;
-stride-2 downsampling in stages 2--4; and global average pooling. The
-small model uses base width 16, stage widths
-$[16,32,64,128]$, and a 128-dimensional feature vector. The larger model
-uses the same topology scaled by a factor of two in width, producing
-$[32,64,128,256]$ channels and a 256-dimensional vector. Neither encoder
-has a classification head. This single width-scaling rule keeps the
-architecture comparison controlled.
-
-The teacher is the frozen DINO ViT-S/16 checkpoint
-\texttt{dino\_deitsmall16\_pretrain.pth}, with 21,665,664 parameters and
-384-dimensional CLS-token features. The checkpoint metadata identifies
-the official DINO repository and ImageNet-1K training images as provenance.
-The exact pretraining run for this checkpoint file was not verified. The
-teacher is evaluated at 224$\times$224 with ImageNet normalization; student
-images are processed at 64$\times$64. The DINO paper reports reference
-ViT-S/16 runs corresponding to 336 GPU-hours for 100 epochs and 998.4
-GPU-hours for a boosted 300-epoch run, but neither is confirmed as the
-compute cost of this exact checkpoint \cite{dino}.
 
 Rows B and C both use 100 epochs, batch size 64, 33,700 optimizer steps,
 AdamW with learning rate $10^{-3}$ and weight decay $10^{-4}$, cosine
@@ -173,9 +113,7 @@ augmented views \cite{vicreg}. For the main distilled model (C), the first
 augmented view is shared between teacher and student; the teacher image is
 upsampled to 224 pixels. An MLP projector maps the student feature to the
 teacher's 384-dimensional feature, and the loss is one minus cosine
-similarity. The projector is discarded after training. Thus B and C have
-matched student optimizer steps and optimizer settings, but differ in both
-the source of supervision and the learning objective.
+similarity. The projector is discarded after training.
 
 Row A is the same student architecture with random initialization and no
 training. BatchNorm is kept in evaluation mode with its default running
@@ -183,26 +121,52 @@ statistics during feature extraction. Row D is the frozen teacher itself.
 All representations are extracted using deterministic evaluation
 transforms and cached once.
 
+
+\subsection{Student Architecture}
+The student is a custom convolutional encoder with a 3$\times$3,
+stride-1 stem; batch normalization and ReLU; four two-convolution stages;
+stride-2 downsampling in stages 2--4; and global average pooling. The
+small model uses base width 16, stage widths
+$[16,32,64,128]$, and a 128-dimensional feature vector. The larger model
+uses the same topology scaled by a factor of two in width, producing
+$[32,64,128,256]$ channels and a 256-dimensional vector. Neither encoder
+has a classification head. This single width-scaling rule keeps the
+architecture comparison controlled.
+
+\subsection{Teacher Architecture}
+The teacher is the frozen DINO ViT-S/16 checkpoint
+\texttt{dino\_deitsmall16\_pretrain.pth}, with 21,665,664 parameters and
+384-dimensional CLS-token features, trained on ImageNet-1K. The
+teacher is evaluated at 224$\times$224 with ImageNet normalization; student
+images are processed at 64$\times$64. The DINO paper reports reference
+ViT-S/16 runs corresponding to 336 GPU-hours for 100 epochs and 998.4
+GPU-hours for a boosted 300-epoch run, but neither is confirmed as the
+compute cost of this exact checkpoint \cite{dino}.
+
+
 \subsection{Probes, diagnostics, and implementation}
 
-We report k-NN, linear SVM, and RBF SVM accuracy on the fixed test set.
+For probing, stratified training subsets were generated at 1\%, 10\%, 50\%,
+and 100\%, with three subset draws at each fraction. The same saved indices
+were used for every encoder; the 100\% subset is identical across draws
+and is counted once per seed in the reported aggregation. Student means
+average across training seeds and, below 100\%, the three fixed subset
+draws; standard deviations are across the per-seed averages. The small
+student uses seeds 42, 43, and 44; the larger student uses seeds 42 and 43, due its higher computational cost, as suggested in the project guidelines.
+
+It was reported k-NN, linear SVM, and RBF SVM accuracy on the fixed test set.
 For SVMs, features are L2-normalized and standardized using a scaler fitted
 on the probe-training subset only. Linear and RBF SVM hyperparameters were
 selected once by five-fold cross-validation on the small VICReg encoder
 (seed 42) at the full labeled fraction, then held fixed across encoders:
 $C=0.1$ for the linear SVM and $C=100$, $\gamma=0.001$ for the RBF SVM.
-The k-NN rule uses cosine distance and
-$k=\min(20,n_{\mathrm{per\ class}})$. We report the linear-SVM curve as the
-primary label-efficiency comparison. The table below includes its complete
-four-fraction results; k-NN and RBF-SVM summaries are also produced in the
-full-run output directory.
+The k-NN rule used cosine distance and
+$k=\min(20,n_{\mathrm{per\ class}})$.
 
-For representation diagnostics, we ran k-means with 10 clusters on
-L2-normalized held-out features and report NMI and ARI. t-SNE uses
+For representation diagnostics, k-means clustering was performed with 10 clusters on
+L2-normalized held-out features and report NMI and ARI. The t-SNE projection was used for qualitative inspection, with
 perplexity 30, PCA initialization, learning rate ``auto'', 1,000
-iterations, and random state 42 for every encoder. The diagnostics are
-shown for one seed per student size plus the fixed teacher; they are
-descriptive rather than estimates of seed variability.
+iterations, and random state 42 for every encoder.
 
 \section{Results}
 
