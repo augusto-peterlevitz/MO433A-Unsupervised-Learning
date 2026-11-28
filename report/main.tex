@@ -103,6 +103,29 @@ never used for training or hyperparameter selection.
 
 \subsection{Encoders and training}
 
+\begin{table}[H]
+    \centering
+    \caption{Encoders compared in the experiment.}
+    \label{tab:encoders}
+    \begin{tabularx}{\textwidth}{@{}c l X X@{}}
+        \toprule
+        \textbf{Row} & \textbf{Encoder} & \textbf{Pretraining / training} & \textbf{Role} \\
+        \midrule
+        A & Small/large student & Random initialization; no pretraining & Baseline \\
+        B & Small/large student & VICReg from scratch on unlabeled EuroSAT & Direct-unsupervised-learning comparison \\
+        C & Small/large student & Frozen DINO ViT-S/16 feature distillation & Proposed pipeline \\
+        D & DINO ViT-S/16 teacher & Frozen, pretrained DINO checkpoint & Ceiling and cost reference \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Table~\ref{tab:encoders} summarizes the four encoders in the comparison.
+Rows A--C use the same custom convolutional architecture at one of two
+width scales, while row D is a frozen cross-architecture Vision Transformer
+teacher. Keeping the student architecture and feature-extraction procedure
+constant across the three student encoders isolates the effect of random
+initialization, direct self-supervised training, and teacher distillation.
+
 Rows B and C both use 100 epochs, batch size 64, 33,700 optimizer steps,
 AdamW with learning rate $10^{-3}$ and weight decay $10^{-4}$, cosine
 learning-rate decay, and the same 64-pixel VICReg-style augmentation
