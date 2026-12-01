@@ -1,8 +1,21 @@
 # MO433A-Unsupervised-Learning
 
+## Project overview
+
+This repository reproduces an experimental comparison of unsupervised representations for EuroSAT satellite-image classification. It compares a random baseline, a directly trained student, DINO-to-student distillation, and the frozen DINO teacher. The students are evaluated by label efficiency, representation quality, parameter count, and inference latency.
+
+| Row | Experiment | Role |
+|---|---|---|
+| A | Randomly initialized student | Lower baseline: measures how much the models learn without unsupervised pretraining. |
+| B | Small and large students trained directly with VICReg | Comparison baseline: unsupervised direct training. |
+| C | The same students distilled from frozen DINO ViT-S/16 | Proposed pipeline: transfers teacher representations to small convolutional students. |
+| D | Frozen DINO ViT-S/16 teacher | Upper-size and cost reference: measures the teacher ceiling and supports compression-cost analysis. |
+
+The implementation also includes a required MLP-versus-linear projector ablation for row C, KNN and linear/RBF-SVM probing, representation diagnostics, and experiment plots. For the complete protocol, architecture requirements, grading criteria, and research questions, see the [project specification (PDF)](./mo433_project.pdf).
+
 ## Quick Start
 
-The repository provides Make targets that run the project steps. For running the experiments pipeline at once, follow these steps:
+The repository provides Make targets that run the project steps. For running the experiments pipeline **at once**, from training to generating the plots, follow these steps:
 
 1. Build and run the environment:
 ```bash
@@ -43,7 +56,7 @@ Targets are independent so they can be rerun without executing unrelated work.  
 
 ## Step-by-step run
 
-This section describes the each step pipeline. The Make targets use the default full-run paths and seeds. **Alternatively**, the user can run correponding bash commands to fine control the parameters used at each step.
+This section describes the pipeline step by step. The Make targets use the default full-run paths and seeds. **Alternatively**, you can run the equivalent Bash commands when you need finer control over the parameters used in each step.
 
 ### Shared settings
 
@@ -62,16 +75,67 @@ This section describes the each step pipeline. The Make targets use the default 
 | `--approach` | required by evaluators | Encoder identifier: `random_baseline`, `vicreg`, `distillation`, or `teacher_encoding`. |
 | `--projector-type` | `mlp` or `linear` | Distillation projection head used for feature alignment. |
 
-### 1. Prepare data and subsets
+### 1. Prepare the environment
 
-#### Make
+#### Make shortcut
+
+Build the Docker image and start an interactive container with GPU access:
+
+```bash
+make docker-build
+make docker-run
+```
+
+Inside the container, the project directory is mounted at `/workspace`.
+
+#### Equivalent Bash commands
+
+```bash
+docker build -t mo433-unsupervised .
+docker run --gpus all --shm-size=2g --rm -it \
+  -p 6006:6006 \
+  -v "$PWD:/workspace" \
+  -w /workspace \
+  mo433-unsupervised
+```
+
+- `--gpus all`: makes all available GPUs visible to the container.
+- `--shm-size=2g`: increases shared memory for data loading and parallel workers.
+- `-p 6006:6006`: exposes TensorBoard's default port.
+- `-v "$PWD:/workspace"`: mounts the current repository inside the container.
+- `-w /workspace`: sets the repository mount as the container working directory.
+
+#### TensorBoard
+
+The Make target below launches TensorBoard while the container is running:
+
+```bash
+make tensorboard
+```
+
+**Alternatively**, launch it directly with:
+
+```bash
+python3 -m tensorboard.main \
+  --logdir outputs/checkpoints \
+  --host 0.0.0.0 \
+  --port 6006
+```
+
+- `--logdir`: directory containing the training event logs.
+- `--host`: interface on which TensorBoard listens.
+- `--port`: HTTP port used to open TensorBoard in a browser.
+
+### 2. Prepare data and subsets
+
+#### Make shortcut
 
 ```bash
 make download-assets
 make generate-subsets
 ```
 
-#### Bash
+#### Equivalent Bash commands
 
 ```bash
 curl -L --fail --retry 3 -o dino_deitsmall16_pretrain.pth \
@@ -94,7 +158,7 @@ python3 -m data.generate_subsets \
 - `--test-fraction`: fraction held out for the final test set (between 0 and 1).
 - `--test-pkl`: destination for held-out test indices.
 
-### 2. Train encoders
+### 3. Train encoders
 
 | Project row | Make target | Output |
 |---|---|---|
@@ -104,11 +168,13 @@ python3 -m data.generate_subsets \
 | C: DINO distillation, linear | `make distillation-ablation` | Linear-projector ablation checkpoints |
 | D: frozen DINO teacher | `make teacher-features` | Frozen-teacher features under `outputs/features/full/dino_vits16/` |
 
-#### Random baseline
+#### Random baseline — Make and Bash alternatives
 
 ```bash
 make random-baseline
 ```
+
+**Equivalent Bash alternative:**
 
 ```bash
 python3 -m training.random_baseline \
@@ -132,11 +198,13 @@ python3 -m training.random_baseline \
 - `--batch-size` / `--num-workers`: extraction batch and data-loader parallelism.
 - `--output-dir`: root for the per-size/per-seed feature caches.
 
-#### VICReg training
+#### VICReg training — Make and Bash alternatives
 
 ```bash
 make train-vicreg
 ```
+
+**Equivalent Bash alternative:**
 
 ```bash
 python3 -m training.train_vicreg \
@@ -155,12 +223,14 @@ python3 -m training.train_vicreg \
 - `--seeds`: one checkpoint and log directory per seed.
 - `--output-dir`: root for VICReg checkpoints and TensorBoard logs.
 
-#### DINO distillation and projector ablation
+#### DINO distillation and projector ablation — Make and Bash alternatives
 
 ```bash
 make train-distillation
 make distillation-ablation
 ```
+
+**Equivalent Bash alternatives:**
 
 ```bash
 python3 -m training.train_distillation \
@@ -196,7 +266,9 @@ python3 -m training.train_distillation \
 - `--teacher-checkpoint`: pretrained DINO ViT-S/16 weights used as the frozen target.
 - The remaining parameters have the same meaning as the VICReg training commands.
 
-### 3. Extract cached features
+### 4. Extract cached features
+
+#### Make shortcuts
 
 ```bash
 make baseline-features
@@ -206,7 +278,7 @@ make distillation-linear-features
 make teacher-features
 ```
 
-Key Bash equivalents:
+#### Equivalent Bash commands
 
 ```bash
 python3 -m evaluation.extract_features \
@@ -251,13 +323,17 @@ python3 -m evaluation.extract_features \
   --batch-size 64 --num-workers 4
 ```
 
-### 4. Tune and run probes
+### 5. Tune and run probes
+
+#### Make shortcuts
 
 ```bash
 make svm-gridsearch
 make probes
 make teacher-probes
 ```
+
+#### Equivalent Bash tuning commands
 
 Tune linear and RBF SVM parameters once on one VICReg cache:
 
@@ -282,6 +358,8 @@ python3 -m evaluation.svm_gridsearch \
 
 Run the probes for all encoders and student sizes:
 
+#### Make probe shortcuts
+
 ```bash
 make knn-probes
 make svm-rbf-probes
@@ -289,7 +367,7 @@ make svm-linear-probes
 make teacher-probes
 ```
 
-Representative direct Bash calls:
+#### Representative Bash alternatives
 
 ```bash
 python3 -m evaluation.knn_evaluate \
@@ -316,7 +394,9 @@ python3 -m evaluation.svm_evaluate \
 
 The KNN and SVM evaluators cover 1%, 10%, 50%, and 100% labeled training fractions. The SVM grid-search parameters are shared across encoders and seeds.
 
-### 5. Generate tables, plots, and diagnostics
+### 6. Generate tables, plots, and diagnostics
+
+#### Make shortcuts
 
 ```bash
 make diagnostics
@@ -328,7 +408,7 @@ make plots
 make plot-dataset-samples
 ```
 
-Direct equivalents:
+#### Equivalent Bash commands
 
 ```bash
 python3 -m evaluation.representation_diagnostics \
@@ -412,13 +492,17 @@ python3 -m evaluation.plot_distillation_gap \
 - `--projector-type`: `all` compares MLP and linear distillation projectors.
 - `--combined`: used by the Make target to combine KNN and both SVM gap plots.
 
-### 6. Run everything or a smoke test
+### 7. Run everything or a smoke test
+
+#### Make shortcut
 
 ```bash
 make run-experiments
 ```
 
 This runs feature extraction, training, tuning, probes, diagnostics, plots, cost analysis, and final result aggregation in one pipeline.
+
+**Alternatively**, use the smoke-test Make target:
 
 ```bash
 make run-experiments-smoke
