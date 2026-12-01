@@ -193,126 +193,6 @@ iterations, and random state 42 for every encoder.
 
 \section{Results}
 
-\subsection{Label efficiency}
-
-Table~\ref{tab:linear} gives linear-SVM accuracy (percent) for every
-encoder and label fraction. Figure~\ref{fig:label-efficiency} plots the
-same results. Distillation improves over direct VICReg at every fraction
-for both sizes. For the small student, the C--B gap is 3.15--3.21 pp; for
-the larger student it is 2.29--2.69 pp. The small-model gains are
-consistently larger than those of the larger model, which is consistent
-with the expectation that a teacher can be more useful when student
-capacity is constrained. The larger student nevertheless retains a clear
-benefit from the teacher under this 100-epoch budget.
-
-The random features are substantially weaker than either trained student,
-showing that the gains are not simply due to using a convolutional
-architecture. At 1\% labels, the small distilled model scores 88.47\%,
-compared with 85.26\% for VICReg and 88.06\% for the teacher. At 100\%,
-the larger distilled model scores 97.32\%, above the teacher's 96.43\%.
-The gap between C and B is several times the measured student standard
-deviation in the aggregate runs, although the available seed counts,
-particularly for the larger model, limit inferential claims.
-
-\begin{table*}[t]
-\centering
-\caption{Linear-SVM test accuracy (\%). Student entries are mean
-$\pm$ standard deviation over training seeds; below 100\%, each seed's
-accuracy is averaged over the three fixed subset draws. At 100\%, the
-identical full subset is counted once per seed. Teacher entries are from
-one fixed checkpoint, averaged over the applicable subset draws; no
-teacher training-seed standard deviation is available.}
-\label{tab:linear}
-\scriptsize
-\setlength{\tabcolsep}{4pt}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{c r r r r r r r}
-\toprule
-Labels & A small & B small & C small & A large & B large & C large & D teacher \\
-\midrule
-1\%   & $43.00\pm0.39$ & $85.26\pm0.30$ & $88.47\pm0.10$ & $46.16\pm1.37$ & $87.48\pm0.06$ & $90.17\pm0.42$ & 88.06 \\
-10\%  & $57.72\pm1.53$ & $90.84\pm0.27$ & $94.01\pm0.22$ & $60.18\pm0.67$ & $92.73\pm0.03$ & $95.07\pm0.08$ & 93.28 \\
-50\%  & $61.95\pm1.45$ & $92.46\pm0.34$ & $95.65\pm0.25$ & $66.76\pm0.35$ & $94.44\pm0.27$ & $96.74\pm0.12$ & 95.55 \\
-100\% & $62.37\pm1.64$ & $92.81\pm0.29$ & $95.97\pm0.25$ & $67.96\pm0.60$ & $94.92\pm0.59$ & $97.32\pm0.07$ & 96.43 \\
-\bottomrule
-\end{tabular}}
-\vspace{0.25em}
-
-\begin{minipage}{0.98\textwidth}
-\scriptsize
-A: random initialization; B: direct VICReg; C: DINO-feature distillation
-with the main MLP projector; D: DINO ViT-S/16. Student sizes have 296,336
-and 1,182,496 parameters. Standard deviations at fractions below 100\% are computed over
-per-seed averages across subset draws; see
-Section~\ref{sec:limitations} for the uncertainty caveat.
-\end{minipage}
-\end{table*}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.96\linewidth]{../outputs/runs/probes/full/label_efficiency/label_efficiency_linear_mean_curves.png}
-\caption{Linear-SVM label-efficiency curves for all encoder and student-size
-variants. Student error bars summarize the available seed/subset evaluations;
-the teacher is a single fixed checkpoint. The horizontal axis is logarithmic.}
-\label{fig:label-efficiency}
-\end{figure}
-
-\subsection{k-NN and RBF-SVM results}
-
-Tables~\ref{tab:knn} and~\ref{tab:rbf} provide the corresponding results
-for the two remaining probes. k-NN follows the fixed cosine-distance
-neighbor rule; the RBF SVM uses the single cross-validated parameter set.
-These probes generally show the same ordering as the linear SVM: trained
-students outperform their random-initialization counterparts, and the
-larger MLP-distilled encoder is close to the teacher. The RBF SVM can
-increase absolute accuracy, but does not change the main comparison.
-
-\begin{table}[H]
-\centering
-\caption{k-NN test accuracy (\%). Values are mean $\pm$ standard deviation
-across training seeds; the teacher is a single fixed checkpoint, averaged
-over subset draws.}
-\label{tab:knn}
-\scriptsize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{lrrrr}
-\toprule
-Encoder & 1\% & 10\% & 50\% & 100\% \\
-\midrule
-Random small & $39.19\pm1.89$ & $50.30\pm1.51$ & $55.12\pm1.40$ & $56.71\pm1.21$ \\
-VICReg small & $81.47\pm0.53$ & $87.34\pm0.33$ & $89.80\pm0.44$ & $90.70\pm0.37$ \\
-Distilled small (MLP) & $82.89\pm0.38$ & $90.23\pm0.08$ & $92.96\pm0.05$ & $93.76\pm0.13$ \\
-Random large & $42.04\pm0.87$ & $53.99\pm0.40$ & $59.30\pm0.16$ & $61.11\pm0.18$ \\
-VICReg large & $84.97\pm0.03$ & $89.70\pm0.10$ & $91.75\pm0.18$ & $92.47\pm0.12$ \\
-Distilled large (MLP) & $84.96\pm0.31$ & $91.74\pm0.00$ & $94.18\pm0.02$ & $94.85\pm0.29$ \\
-DINO ViT-S/16 & 84.02 & 91.26 & 94.02 & 94.89 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{table}[H]
-\centering
-\caption{RBF-SVM test accuracy (\%). Values are mean $\pm$ standard
-deviation across training seeds; the teacher is a single fixed checkpoint,
-averaged over subset draws.}
-\label{tab:rbf}
-\scriptsize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{lrrrr}
-\toprule
-Encoder & 1\% & 10\% & 50\% & 100\% \\
-\midrule
-Random small & $47.48\pm1.12$ & $60.05\pm1.81$ & $66.77\pm2.04$ & $68.80\pm1.78$ \\
-VICReg small & $83.99\pm0.54$ & $90.52\pm0.26$ & $93.00\pm0.26$ & $93.77\pm0.40$ \\
-Distilled small (MLP) & $87.89\pm0.21$ & $93.83\pm0.14$ & $96.07\pm0.15$ & $96.67\pm0.25$ \\
-Random large & $52.52\pm1.39$ & $63.20\pm1.46$ & $70.77\pm0.61$ & $73.14\pm0.96$ \\
-VICReg large & $86.84\pm0.00$ & $92.62\pm0.22$ & $94.46\pm0.04$ & $95.41\pm0.13$ \\
-Distilled large (MLP) & $90.07\pm0.18$ & $95.56\pm0.07$ & $97.15\pm0.16$ & $97.46\pm0.13$ \\
-DINO ViT-S/16 & 90.20 & 95.65 & 97.09 & 97.56 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
 \subsection{Model cost and inference}
 
 Table~\ref{tab:cost} reports parameter count, estimated forward FLOPs, and
@@ -324,6 +204,8 @@ measured inference latency is approximately 5.5 and 5.4 times lower,
 respectively. FLOP estimates for DINO omit some unsupported operators
 reported by the counting tool, so the teacher FLOP figure should be read
 as an estimate.
+
+
 
 \begin{table}[H]
 \centering
@@ -349,8 +231,6 @@ across the timed iterations.
 \end{minipage}
 \end{table}
 
-\subsection{Training compute and amortization}
-
 The measured aggregate main-run compute is 2.27 GPU-hours for direct
 VICReg across all five student seeds. The MLP-distillation runs used 2.53
 GPU-hours for student optimization plus 1.78 GPU-hours for teacher
@@ -360,15 +240,246 @@ teacher-forward GPU-hours for small distillation; corresponding large
 values are 0.464 versus 0.525 plus 0.359 GPU-hours. The projector ablation
 adds further runs and is not included in these main-run totals.
 
-These are only local, measured training costs. The teacher's published
-pretraining is the dominant historical cost and is not captured in the
-4.32-hour figure. Even the lower published reference (336 GPU-hours) is
-much larger than all local student runs. It is not possible to claim an
-end-to-end compute advantage from these experiments; such a claim would
-require defining how teacher pretraining is amortized across downstream
-tasks and confirming the cost of the exact checkpoint. At inference,
-however, the teacher is no longer needed: C deploys only the student
-backbone and is materially smaller and faster than D.
+\subsection{Label efficiency}
+
+\subsubsection{k-NN}
+Table~\ref{tab:knn} reports the k-NN probe results for every encoder and
+label fraction. Distillation (row C) improves over direct VICReg training
+(row B) for the small student at every fraction. For the large student it
+does so at 10\%, 50\% and 100\% labels, and ties at 1\% (84.96\% vs.\
+84.97\%, a difference far smaller than the 0.31 pp standard deviation of
+row C).
+
+For the small student, the C--B gap is 1.42--3.16 pp; for the larger
+student it is $-0.01$--2.43 pp. The small-model gains are larger than those
+of the larger model at every label fraction, which is consistent with the
+expectation that a teacher can be more useful when student capacity is
+constrained. Unlike the SVM probes, the C--B gap here is smallest at 1\%
+labels and grows with the label fraction (from 1.42 to 3.06 pp for the small
+student and from $-0.01$ to 2.38 pp for the larger one at 100\%). The larger student
+retains a clear benefit from the teacher at 10\% labels and above.
+
+The random features are substantially weaker than either trained student
+(56.71\% and 61.11\% at 100\% labels for the small and large models,
+versus at least 90.70\% for VICReg), showing that the gains are not simply
+due to using a convolutional architecture. The larger distilled model
+matches or exceeds the teacher at every fraction: it scores 84.96\% at 1\%
+labels (teacher 84.02\%), 91.74\% at 10\% (91.26\%), 94.18\% at 50\%
+(94.02\%), and 94.85\% at 100\%, which is 0.04 pp below the teacher's
+94.89\%. The margin shrinks as labels increase, and at 100\% the two are
+indistinguishable given the student standard deviation (0.29). The small
+distilled student trails the teacher by 1.03--1.13 pp at every fraction. This
+comes at a much lower cost: the large student has about $18\times$ fewer
+parameters than DINO ViT-S/16 (1.18M vs.\ 21.67M) and about $5.4\times$
+lower latency (1.73 ms vs.\ 9.28 ms), while the small student uses about
+$73\times$ fewer parameters. Since the teacher is a single fixed checkpoint,
+these differences should be read with the caveat in
+Section~\ref{sec:limitations}, and the available seed counts limit
+inferential claims.
+\begin{table}[H]
+\centering
+\caption{k-NN test accuracy (\%).}
+\label{tab:knn}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrr rrrr}
+\toprule
+Row & Encoder & Latency (ms) & Parameters & 1\% & 10\% & 50\% & 100\% \\
+\midrule
+A & Small student & $1.69\pm0.42$ & 296,336 & $39.19\pm1.89$ & $50.30\pm1.51$ & $55.12\pm1.40$ & $56.71\pm1.21$ \\
+B & Small student & $1.69\pm0.42$ & 296,336  & $81.47\pm0.53$ & $87.34\pm0.33$ & $89.80\pm0.44$ & $90.70\pm0.37$ \\
+C (MLP) & Small student & $1.69\pm0.42$ & 296,336 & $82.89\pm0.38$ & $90.23\pm0.08$ & $92.96\pm0.05$ & $93.76\pm0.13$ \\
+A & Large student & $1.73\pm0.50$ & 1,182,496 & $42.04\pm0.87$ & $53.99\pm0.40$ & $59.30\pm0.16$ & $61.11\pm0.18$ \\
+B & Large student & $1.73\pm0.50$ & 1,182,496 &  $84.97\pm0.03$ & $89.70\pm0.10$ & $91.75\pm0.18$ & $92.47\pm0.12$ \\
+C (MLP) & Large student & $1.73\pm0.50$ & 1,182,496  & $84.96\pm0.31$ & $91.74\pm0.00$ & $94.18\pm0.02$ & $94.85\pm0.29$ \\
+D & DINO ViT-S/16 & $9.28\pm1.32$ & 21,665,664 & 84.02 & 91.26 & 94.02 & 94.89 \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{0.98\linewidth}
+\scriptsize
+A: random initialization; B: VICReg; C: DINO-feature distillation
+with the main MLP projector. Student entries are mean ± standard deviation over training seeds, fractions below 100\% are computed over per-seed averages across subset
+draws. Teacher entries are from one fixed checkpoint and has no training-seed standard deviation. See
+Section~\ref{sec:limitations} for the uncertainty caveat.
+\end{minipage}
+
+\end{table}
+
+\subsubsection{Linear-SVM}
+The results for the gives linear-SVM for every encoder and label fraction is given at Table~\ref{tab:linear}.
+encoder and label fraction. Figure~\ref{fig:label-efficiency} plots the
+same results. Distillation (row C) improves over direct VICReg training (row B) at every fraction
+for both students sizes. 
+
+
+For the small student, the C--B gap is 3.15--3.21 pp; for
+the larger student it is 2.29--2.69 pp. The small-model gains are
+consistently larger than those of the larger model, which is consistent
+with the expectation that a teacher can be more useful when student
+capacity is constrained. The larger student nevertheless retains a clear
+benefit from the teacher under this 100-epoch budget.
+
+The random features are substantially weaker than either trained student,
+showing that the gains are not simply due to using a convolutional
+architecture. At 1\% labels, the small distilled model scores 88.47\% $\pm 0.10$,
+compared with 85.26\% $\pm 0.3$ for VICReg and 88.06\% for the teacher. At 100\%,
+the larger distilled model scores 97.32\% $\pm 0.07$, above the teacher's 96.43\%.
+The gap between C and B is several times the measured student standard
+deviation in the aggregate runs, although the available seed counts,
+particularly for the larger model, limit inferential claims.
+
+\begin{table}[H]
+\centering
+\caption{Linear-SVM test accuracy (\%).}
+\label{tab:linear}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrr rrrr}
+\toprule
+Row & Encoder & Latency (ms) & Parameters & 1\% & 10\% & 50\% & 100\% \\
+\midrule
+A & Small Student & $1.69\pm0.42$ & 296,336 & $43.00\pm0.39$ & $57.72\pm1.53$ & $61.95\pm1.45$ & $62.37\pm1.64$ \\
+B & Small Student & $1.69\pm0.42$ & 296,336 & $85.26\pm0.30$ & $90.84\pm0.27$ & $92.46\pm0.34$ & $92.81\pm0.29$ \\
+C (MLP) & Small Student & $1.69\pm0.42$ & 296,336 & $88.47\pm0.10$ & $94.01\pm0.22$ & $95.65\pm0.25$ & $95.97\pm0.25$ \\
+A & Large Student & $1.73\pm0.50$ & 1,182,496 & $46.16\pm1.37$ & $60.18\pm0.67$ & $66.76\pm0.35$ & $67.96\pm0.60$ \\
+B & Large Student & $1.73\pm0.50$ & 1,182,496 & $87.48\pm0.06$ & $92.73\pm0.03$ & $94.44\pm0.27$ & $94.92\pm0.59$ \\
+C (MLP) & Large Student & $1.73\pm0.50$ & 1,182,496 & $90.17\pm0.42$ & $95.07\pm0.08$ & $96.74\pm0.12$ & $97.32\pm0.07$ \\
+D & DINO ViT-S/16 & $9.28\pm1.32$ & 21,665,664 & 88.06 & 93.28 & 95.55 & 96.43 \\
+\bottomrule
+\end{tabular}
+\vspace{0.25em}
+
+\begin{minipage}{0.98\linewidth}
+\scriptsize
+A: random initialization; B: VICReg; C: DINO-feature distillation
+with the main MLP projector. Student entries are mean ± standard deviation over training seeds, fractions below 100\% are computed over per-seed averages across subset
+draws. Teacher entries are from one fixed checkpoint and has no training-seed standard deviation. See
+Section~\ref{sec:limitations} for the uncertainty caveat.
+\end{minipage}
+\end{table}
+
+\end{table*}
+
+
+%\subsection{k-NN and RBF-SVM results}
+\subsubsection{RBF-SVM}
+Table~\ref{tab:rbf} gives the corresponding results for the RBF-SVM probe.
+The ordering matches the linear-SVM: trained students outperform their
+random-initialization counterparts, distillation (row C) improves over
+VICReg (row B), and the larger MLP-distilled encoder is close to the teacher.
+Relative to the linear probe, the RBF kernel raises accuracy for the random
+encoders and the teacher at every label fraction, and for the trained
+students at 50\% and 100\% labels, but it is slightly lower for the trained
+students at 1\% labels. It therefore changes absolute accuracy without
+changing the main comparison.
+
+For the small student, the C--B gap is 2.90--3.90 pp; for the larger
+student it is 2.05--3.23 pp. As in the linear probe, the small-model gains
+are larger than those of the larger model at every label fraction, which is
+consistent with the expectation that a teacher can be more useful when
+student capacity is constrained. Unlike the linear probe, where the gap is
+nearly constant, the RBF gap shrinks as more labels are available (from 3.90
+to 2.90 pp for the small student and from 3.23 to 2.05 pp for the larger one),
+so the benefit of distillation is greatest in the low-label regime. The larger
+student nevertheless retains a clear benefit from the teacher under this
+100-epoch budget.
+
+The random features are again substantially weaker than either trained
+student (68.80\% and 73.14\% at 100\% labels for the small and large
+models, versus at least 93.77\% for VICReg), showing that the gains are not
+simply due to using a convolutional architecture. At 1\% labels, the small
+distilled model scores 87.89\% $\pm 0.21$, compared with 83.99\% $\pm 0.54$
+for VICReg and 90.20\% for the teacher. At 100\%, the larger distilled model
+scores 97.46\% $\pm 0.13$, which is 0.10 pp below the teacher's 97.56\%; in
+contrast to the linear probe, it does not exceed the teacher here, although it
+does at 50\% labels (97.15\% vs.\ 97.09\%). The gap between C and B is
+several times the measured student standard deviation in the aggregate runs,
+although the available seed counts, particularly for the larger model, limit
+inferential claims.
+
+\begin{table}[H]
+\centering
+\caption{RBF-SVM test accuracy (\%). Values are mean $\pm$ standard
+deviation across training seeds; the teacher is a single fixed checkpoint,
+averaged over subset draws.}
+\label{tab:rbf}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrr rrrr}
+\toprule
+Row & Encoder & Latency (ms) & Parameters & 1\% & 10\% & 50\% & 100\% \\
+\midrule
+A & Small student & $1.69\pm0.42$ & 296,336 & $47.48\pm1.12$ & $60.05\pm1.81$ & $66.77\pm2.04$ & $68.80\pm1.78$ \\
+B & Small student & $1.69\pm0.42$ & 296,336 & $83.99\pm0.54$ & $90.52\pm0.26$ & $93.00\pm0.26$ & $93.77\pm0.40$ \\
+C (MLP) & Small student & $1.69\pm0.42$ & 296,336 & $87.89\pm0.21$ & $93.83\pm0.14$ & $96.07\pm0.15$ & $96.67\pm0.25$ \\
+A & Large student  & $1.73\pm0.50$ & 1,182,496 & $52.52\pm1.39$ & $63.20\pm1.46$ & $70.77\pm0.61$ & $73.14\pm0.96$ \\
+B & Large student  & $1.73\pm0.50$ & 1,182,496 & $86.84\pm0.00$ & $92.62\pm0.22$ & $94.46\pm0.04$ & $95.41\pm0.13$ \\
+C (MLP) & Large student  & $1.73\pm0.50$ & 1,182,496 & $90.07\pm0.18$ & $95.56\pm0.07$ & $97.15\pm0.16$ & $97.46\pm0.13$ \\
+D & DINO ViT-S/16 & $9.28\pm1.32$ & 21,665,664 & 90.20 & 95.65 & 97.09 & 97.56 \\
+\bottomrule
+\end{tabular}
+
+\begin{minipage}{0.98\linewidth}
+\scriptsize
+A: random initialization; B: VICReg; C: DINO-feature distillation
+with the main MLP projector. Student entries are mean ± standard deviation over training seeds, fractions below 100\% are computed over per-seed averages across subset
+draws. Teacher entries are from one fixed checkpoint and has no training-seed standard deviation. See
+Section~\ref{sec:limitations} for the uncertainty caveat.
+\end{minipage}
+\end{table}
+
+\paragraph{Label efficiency across probes.}
+Figure~\ref{fig:label-efficiency} plots test accuracy against the labeled
+training fraction for all three probes. The curves follow the same pattern
+under the non-parametric k-NN probe and under both SVMs, so the comparison
+does not depend on the choice of classifier. Accuracy rises steeply
+between 1\% and 10\% labels and flattens afterwards: the horizontal axis
+is logarithmic, and for every student row in Tables~\ref{tab:knn},
+\ref{tab:linear} and~\ref{tab:rbf} the gain from 1\% to 10\% exceeds the
+gain from 10\% to 100\%. For the trained students, going from 10\% to
+100\% labels adds only 1.9--3.5 pp. The randomly initialized encoders
+remain far below every trained encoder at all fractions, by roughly 22 to
+45 pp against the VICReg students, and their curves also stay lower
+across the whole range. The distilled students and the teacher form the
+top band in every panel, with the VICReg-only students below them. These
+curves are close together at the top of the plot, so we refer to the
+tables for exact differences. One consequence of the ordering is that the
+small distilled student is at least as accurate as the large VICReg
+student from 10\% labels upward in all three probes (e.g., 93.83\% vs.\
+92.62\% with the RBF-SVM at 10\%), and at every fraction for both SVMs.
+Distillation therefore improves label efficiency beyond what an increase
+in student size alone provides, within the limits set by the seed counts
+discussed in Section~\ref{sec:limitations}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\linewidth]{figures/label_efficiency_mean_curves_all_probes.png}
+\caption{Linear-SVM label-efficiency curves for all encoder and student-size
+variants. Student error bars summarize the available seed/subset evaluations;
+the teacher is a single fixed checkpoint. The horizontal axis is logarithmic.}
+\label{fig:label-efficiency}
+\end{figure}
+
+% \subsection{Training compute and amortization}
+
+% The measured aggregate main-run compute is 2.27 GPU-hours for direct
+% VICReg across all five student seeds. The MLP-distillation runs used 2.53
+% GPU-hours for student optimization plus 1.78 GPU-hours for teacher
+% forward passes, or 4.32 GPU-hours total. Per run, this is about 0.447
+% GPU-hours for small VICReg versus 0.495 student-training plus 0.356
+% teacher-forward GPU-hours for small distillation; corresponding large
+% values are 0.464 versus 0.525 plus 0.359 GPU-hours. The projector ablation
+% adds further runs and is not included in these main-run totals.
+
+% These are only local, measured training costs. The teacher's published
+% pretraining is the dominant historical cost and is not captured in the
+% 4.32-hour figure. Even the lower published reference (336 GPU-hours) is
+% much larger than all local student runs. It is not possible to claim an
+% end-to-end compute advantage from these experiments; such a claim would
+% require defining how teacher pretraining is amortized across downstream
+% tasks and confirming the cost of the exact checkpoint. At inference,
+% however, the teacher is no longer needed: C deploys only the student
+% backbone and is materially smaller and faster than D.
 
 \subsection{Unsupervised representation diagnostics}
 
