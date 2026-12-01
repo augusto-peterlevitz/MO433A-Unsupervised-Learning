@@ -41,12 +41,47 @@ make tensorboard
 
 Targets are independent so they can be rerun without executing unrelated work.  Run `make help` to list them. All existing module commands of the sections above remain valid.
 
-## Running the experiments separattly
+## Step-by-step run
 
-## Subset Generation
-Generate labeled EuroSAT subset indices and save them to a pickle file:
+This section describes the each step pipeline. The Make targets use the default full-run paths and seeds. **Alternatively**, the user can run correponding bash commands to fine control the parameters used at each step.
+
+### Shared settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `CONFIG` / `--config` | `configs/vicreg.json` | Training or extraction configuration (paths, epochs, batch size, learning rate, and augmentation). |
+| `EUROSAT_ROOT` / `--eurosat-root` | `datasets/EuroSAT_RGB` | EuroSAT RGB image directory. |
+| `TRAIN_PKL` / `--train-pkl` | `datasets/eurosat_train_subsets.pkl` | Labeled training-subset indices. |
+| `TEST_PKL` / `--test-pkl` | `datasets/eurosat_test_subset.pkl` | Held-out test indices. |
+| `SEEDS_SMALL` / `--seeds 42 43 44` | 3 seeds | Protocol for the small student. |
+| `SEEDS_LARGE` / `--seeds 42 43` | 2 seeds | Protocol for the large student. |
+| `--student-cnn` | `small` or `large` | Selects the small or large `StudentCNN` architecture. |
+| `--output-dir` / `--output` | target-specific | Directory or file where checkpoints, features, tables, or plots are written. |
+| `--batch-size` | `64` | Number of images processed per training/extraction batch. |
+| `--num-workers` | `4` | Number of input-data loader worker processes. |
+| `--approach` | required by evaluators | Encoder identifier: `random_baseline`, `vicreg`, `distillation`, or `teacher_encoding`. |
+| `--projector-type` | `mlp` or `linear` | Distillation projection head used for feature alignment. |
+
+### 1. Prepare data and subsets
+
+#### Make
 
 ```bash
+make download-assets
+make generate-subsets
+```
+
+#### Bash
+
+```bash
+curl -L --fail --retry 3 -o dino_deitsmall16_pretrain.pth \
+  https://dl.fbaipublicfiles.com/dino/dino_deitsmall16_pretrain/dino_deitsmall16_pretrain.pth
+
+mkdir -p datasets
+curl -L --fail --retry 3 -o datasets/EuroSAT.zip \
+  https://zenodo.org/records/7711810/files/EuroSAT_RGB.zip?download=1
+unzip -q -o datasets/EuroSAT.zip -d datasets
+
 python3 -m data.generate_subsets \
   --eurosat-root datasets/EuroSAT_RGB \
   --train-pkl datasets/eurosat_train_subsets.pkl \
@@ -54,521 +89,348 @@ python3 -m data.generate_subsets \
   --test-pkl datasets/eurosat_test_subset.pkl
 ```
 
-All options are optional. By default, the script reads from
-`datasets/EuroSAT_RGB`, holds out 20% of the samples for final testing, and
-writes training subset indices to `datasets/eurosat_train_subsets.pkl` and held-out
-test indices to `datasets/eurosat_test_subset.pkl`. The training subsets are
-generated only from the remaining samples, so they do not overlap the test set.
-Use `--test-fraction` to set a different test proportion; it must be between 0
-and 1 (for example, `0.20` for 20%). Both pickle files contain dataset indices.
+- `--eurosat-root`: source image directory.
+- `--train-pkl`: destination for labeled training-subset indices.
+- `--test-fraction`: fraction held out for the final test set (between 0 and 1).
+- `--test-pkl`: destination for held-out test indices.
 
-## Experiment Approach Names
-Run and feature-cache metadata use `approach` identifiers instead of row letters:
+### 2. Train encoders
 
-| Project row | `approach` |
-|---|---|
-| A: random initialization | `random_baseline` |
-| B: direct VICReg training | `vicreg` |
-| C: DINO-to-student distillation | `distillation` |
-| D: frozen teacher encoding | `teacher_encoding` |
+| Project row | Make target | Output |
+|---|---|---|
+| A: random initialization | `make random-baseline` | Randomly initialized student features, no training |
+| B: direct VICReg | `make train-vicreg` | Student checkpoints under `outputs/checkpoints/full/vicreg/` |
+| C: DINO distillation, MLP | `make train-distillation` | MLP-distilled checkpoints under `outputs/checkpoints/full/distillation/` |
+| C: DINO distillation, linear | `make distillation-ablation` | Linear-projector ablation checkpoints |
+| D: frozen DINO teacher | `make teacher-features` | Frozen-teacher features under `outputs/features/full/dino_vits16/` |
 
-The row letters are retained below as project-protocol terminology. Use the
-approach identifier in configs, feature metadata, and CLI options that select
-an experiment.
-
-## Row D: Frozen Teacher Encoding
-Extract the EuroSAT representation from the frozen, pretrained DINO ViT-S/16
-teacher for use as the row-D ceiling and cost reference:
+#### Random baseline
 
 ```bash
-python3 -m evaluation.dino_extract_features \
-  --eurosat-root datasets/EuroSAT_RGB \
-  --checkpoint-path dino_deitsmall16_pretrain.pth \
-  --output-dir outputs/features/dino_vits16 \
-  --batch-size 64 \
-  --num-workers 4
+make random-baseline
 ```
-
-This loads the official DINO `dino_vits16` architecture through `torch.hub`,
-restores the local checkpoint with strict state loading, freezes all teacher
-parameters, and performs deterministic teacher-side preprocessing with
-`Resize(256)`, `CenterCrop(224)`, and ImageNet normalization. It saves the
-384-dimensional CLS-token features, labels, and dataset indices in
-`outputs/features/dino_vits16/{features.npy,labels.npy,indices.npy}`. The cache
-also contains `metadata.json` with the checkpoint path and SHA-256 digest, DINO
-source and paper, pretraining dataset, feature pooling, feature dimension, and
-published compute references.
-
-Row D does not have student seeds; the same frozen teacher extraction is used
-for every probe. Use the cache with the SVM and KNN evaluators and include it in
-the representation-diagnostics comparison. Before distillation or reporting
-row-D accuracy, sanity-check the teacher with k-NN and k-means as described in
-the project protocol. Near-chance k-NN accuracy, near-zero embedding variation,
-or a k-means NMI near zero can indicate incorrect weights, preprocessing,
-pooling, or collapse and should be diagnosed before further experiments.
-
-The teacher is an upper-size-and-cost reference, not a trained student. In
-reports, distinguish its published pretraining compute from the local
-checkpoint's exact training history and record teacher forward GPU-hours
-separately for row C.
-
-Run `make compute-cost-table` after training to write
-`outputs/runs/compute_costs.csv`. The table includes per-seed and aggregate
-measured GPU-hours, DINO teacher-forward GPU-hours for row C, and published
-teacher-pretraining references. A missing metadata file is reported explicitly
-instead of silently counted as zero.
-
-Run `make plot-distillation-gap`, `make plot-distillation-gap-knn`, or
-`make plot-distillation-gap-svm-rbf` to compare row C against row B using paired
-linear-SVM, KNN, or RBF-SVM results, respectively. Each produces separate MLP
-and linear-projector line plots of the C-minus-B accuracy gap in percentage
-points against training-data percentage on a logarithmic x-axis. Lines
-distinguish small and large students. Error bars show one standard deviation over paired
-seed-level gaps (each seed's accuracy is averaged across its subset draws
-first). The plots also report how the mean gap changes with student size and
-whether B overtakes C. Each target runs both projectors, saving separate
-paired CSVs, summaries, and plots, plus a
-probe-specific `distillation_gap_ablation_grid.csv` and report-ready
-`distillation_gap_ablation_table.md`. Run `make plot-distillation-gap-combined`
-to create two three-panel images, each with KNN, linear-SVM, and RBF-SVM in one
-row: `distillation_gap_all_probes_mlp.png` and
-`distillation_gap_all_probes_linear.png`. `make plots` also generates both.
-They are saved under
-`outputs/runs/probes/destillation_gaps/` (or `outputs/runs/smoke/destillation_gaps/`
-for the smoke run). Individual plots are saved under
-`outputs/runs/probes/destillation_gaps/` for linear SVM,
-`outputs/runs/probes/destillation_gaps/knn/` for KNN, and
-`outputs/runs/probes/destillation_gaps/rbf_svm/` for RBF SVM (with the
-corresponding `smoke/` paths in the smoke run). Use `make plots` to generate
-all label-efficiency and distillation-gap plots.
-
-## Final probe results table
-After `make join-probe-costs`, run `make final-results` to create
-`outputs/runs/probes/full/final_results.csv`. The script reads the joined
-`summarized_results.csv`, excludes already-aggregated rows to avoid double
-counting, and averages per-seed summary accuracies for each encoder, label
-fraction, and probe. `accuracy` is formatted as mean ± sample standard
-deviation over seeds; numeric mean and deviation are also provided separately.
-The table includes parameter count, mean inference latency, latency deviation,
-device/GPU, batch size, input size, precision, and warm-up/timed iteration
-counts so the measurement setup is explicit.
-
-## Row B: VICReg Student Training
-Run the direct-training baseline for one named variant of the project's
-`StudentCNN` architecture. Specify all seeds for that variant with `--seeds`:
-
-```bash
-python3 -m training.train_vicreg \
-  --config configs/vicreg.json \
-  --student-cnn small \
-  --seeds 42 43 44 \
-  --output-dir outputs/checkpoints/vicreg
-```
-
-This runs three seeds for the smaller variant. For the larger variant, run:
-
-```bash
-python3 -m training.train_vicreg \
-  --config configs/vicreg.json \
-  --student-cnn large \
-  --seeds 42 43 \
-  --output-dir outputs/checkpoints/vicreg
-```
-
-Both use VICReg's two-view augmentation and loss, train on the unlabeled
-training split, and use the `StudentCNN` backbone from `models/student_cnn.py`
-with no classifier head. Hyperparameters such as epochs, batch size, learning
-rate, and data paths come from the base config. Each run saves its config,
-checkpoint, backbone weights, and TensorBoard logs under
-`outputs/checkpoints/vicreg/{small_cnn,larger_cnn}/seed<seed>/`. Use
-`--student-cnn small` and `--student-cnn large` in separate invocations. These
-select the explicit `SmallStudent` and `LargerStudent` classes, respectively.
-The project protocol requires at least three seeds for `small` and two for
-`large`.
-
-Extract features for all seeds in one command so the probe can report
-seed-to-seed variation:
-
-```bash
-python3 -m evaluation.extract_features \
-  --config configs/vicreg.json \
-  --student-cnn small \
-  --seeds 42 43 44
-```
-
-Use `--student-cnn large --seeds 42 43` for the larger variant. For a
-non-default checkpoint location, pass `--checkpoint-root`; `--output-dir`
-sets the common feature-cache root.
-
-The standalone one-run trainer remains available for development smoke runs;
-its architecture is selected by `student_cnn` in the config:
-
-```bash
-python3 -m training.train_vicreg --config configs/vicreg.json
-```
-
-## Row C: DINO-to-Student Distillation
-Train the same student architectures from a frozen DINO ViT-S/16 teacher.
-The config supplies the data paths and training budget; use the same settings
-as row B for a budget-matched comparison:
-
-```bash
-python3 -m training.train_distillation \
-  --config configs/vicreg.json \
-  --student-cnn small \
-  --seeds 42 43 44 \
-  --teacher-checkpoint dino_deitsmall16_pretrain.pth \
-  --output-dir outputs/checkpoints/distillation
-```
-
-For the larger student, use `--student-cnn large --seeds 42 43`. Each run
-freezes the DINO teacher, gives the teacher and student the same VICReg
-augmented view (student at 64px, teacher resized to 224px), and minimizes cosine
-distance between the teacher features and an MLP projection of the student
-features. Labels are ignored. It saves the student backbone, per-epoch loss,
-configuration, teacher-forward timing, and TensorBoard event logs under
-`outputs/checkpoints/distillation/{small_cnn,larger_cnn}/seed<seed>/`. Open the logs
-for one run with:
-
-```bash
-tensorboard --logdir outputs/checkpoints/distillation/small_cnn/seed42/tensorboard
-```
-
-TensorBoard records batch and epoch distillation loss, learning rate, and epoch
-duration. Each seed has its own timestamped run directory under `tensorboard/`.
-
-### Required projector ablation
-The required ablation compares the main MLP projector with a linear projector,
-while keeping the cosine loss, data, training budget, seeds, and probes fixed.
-The existing Row C MLP runs are the default setting; train the linear setting
-for both student sizes with the same seed protocol:
-
-```bash
-python3 -m training.train_distillation \
-  --config configs/vicreg.json \
-  --student-cnn small \
-  --seeds 42 43 44 \
-  --projector-type linear \
-  --teacher-checkpoint dino_deitsmall16_pretrain.pth \
-  --output-dir outputs/checkpoints/distillation
-
-python3 -m training.train_distillation \
-  --config configs/vicreg.json \
-  --student-cnn large \
-  --seeds 42 43 \
-  --projector-type linear \
-  --teacher-checkpoint dino_deitsmall16_pretrain.pth \
-  --output-dir outputs/checkpoints/distillation
-```
-
-The linear runs are saved separately under
-`outputs/checkpoints/distillation/ablation/projector_linear/{small_cnn,larger_cnn}/seed<seed>/`;
-the default MLP runs remain under
-`outputs/checkpoints/distillation/{small_cnn,larger_cnn}/seed<seed>/`. Extract
-distillation features for both settings; the extractor reads each run's
-`distillation.json` and separates caches by projector type:
-
-```bash
-python3 -m evaluation.extract_features \
-  --config configs/vicreg.json \
-  --approach distillation \
-  --student-cnn small \
-  --seeds 42 43 44
-
-python3 -m evaluation.extract_features \
-  --config configs/vicreg.json \
-  --approach distillation \
-  --student-cnn small \
-  --seeds 42 43 44 \
-  --checkpoint-root outputs/checkpoints/distillation/ablation/projector_linear
-```
-
-The default feature-cache roots are
-`outputs/features/distillation/projector_mlp/<student-size>/seed<seed>/` and
-`outputs/features/distillation/projector_linear/<student-size>/seed<seed>/`.
-Repeat extraction with `--student-cnn large --seeds 42 43` for both projector
-settings. The evaluator outputs also keep projector types in separate
-directories. Use the same VICReg-tuned SVM parameter files and KNN settings
-for both variants and for the direct-VICReg baseline. This tests whether the
-MLP's extra nonlinear capacity helps align student and teacher features;
-the expectation is that linear may underperform, especially for the smaller
-student, but the result is empirical. Compare each projector setting against
-the matching VICReg student size, and report the C-versus-B gap by projector
-setting, student size, label fraction, and seed/subset spread.
-
-For example, evaluate the small-student VICReg baseline and both distillation
-projectors together with KNN; the evaluator keeps their output folders and
-seed aggregates separate:
-
-```bash
-python3 -m evaluation.knn_evaluate \
-  --feature-dir outputs/features \
-  --approach vicreg \
-  --student-cnn small \
-  --seeds 42 43 44 \
-  --output-dir outputs/runs/probes
-
-python3 -m evaluation.knn_evaluate \
-  --feature-dir outputs/features \
-  --approach distillation \
-  --student-cnn small \
-  --projector-type mlp \
-  --seeds 42 43 44 \
-  --output-dir outputs/runs/probes
-
-python3 -m evaluation.knn_evaluate \
-  --feature-dir outputs/features \
-  --approach distillation \
-  --student-cnn small \
-  --projector-type linear \
-  --seeds 42 43 44 \
-  --output-dir outputs/runs/probes
-```
-
-For SVM, pass the same VICReg-tuned parameter file:
-
-```bash
-python3 -m evaluation.svm_evaluate \
-  --feature-dir outputs/features \
-  --approach vicreg \
-  --student-cnn small \
-  --seeds 42 43 44 \
-  --params outputs/runs/probes/svm_gridsearch/vicreg/small_cnn/seed42/svm_gridsearch_rbf.json \
-  --output-dir outputs/runs/probes
-
-python3 -m evaluation.svm_evaluate \
-  --feature-dir outputs/features \
-  --approach distillation \
-  --student-cnn small \
-  --projector-type mlp \
-  --seeds 42 43 44 \
-  --params outputs/runs/probes/svm_gridsearch/vicreg/small_cnn/seed42/svm_gridsearch_rbf.json \
-  --output-dir outputs/runs/probes
-
-python3 -m evaluation.svm_evaluate \
-  --feature-dir outputs/features \
-  --approach distillation \
-  --student-cnn small \
-  --projector-type linear \
-  --seeds 42 43 44 \
-  --params outputs/runs/probes/svm_gridsearch/vicreg/small_cnn/seed42/svm_gridsearch_rbf.json \
-  --output-dir outputs/runs/probes
-```
-
-Repeat with large-student seeds `42 43` for all three encoders. This yields
-the required two-projector-setting-by-two-student-size result grid; compare
-each distillation result against VICReg of the same size.
-
-Extract all seeds from the distilled row with:
-
-```bash
-python3 -m evaluation.extract_features \
-  --config configs/vicreg.json \
-  --approach distillation \
-  --student-cnn small \
-  --seeds 42 43 44
-```
-
-This reads the MLP `distillation` checkpoints by default and stores features under
-`outputs/features/distillation/projector_mlp/small_cnn/seed<seed>/`. Use
-`--student-cnn large --seeds 42 43` for the larger variant. The teacher is
-loaded from the local checkpoint; DINO repository code must be available to
-`torch.hub` on the first run.
-
-## VICReg Feature Extraction
-Extract deterministic backbone features, labels, and original dataset indices
-for both the configured training split and the held-out test split:
-
-```bash
-python3 -m evaluation.extract_features
-```
-
-The default config is `configs/vicreg.json`. The script reads the dataset root,
-training-subset pickle, model architecture, batch size, worker count, and checkpoint
-location from that config. It uses `datasets/eurosat_test_subset.pkl` for the
-test indices, loads `student_backbone.pth` from the configured output
-directory, and writes the cache to
-`outputs/features/vicreg/<small_cnn|larger_cnn>/seed<seed>`.
-
-To override paths or extraction settings:
-
-```bash
-python3 -m evaluation.extract_features \
-  --config outputs/checkpoints/vicreg/small_cnn/seed42/vicreg.json \
-  --checkpoint-path outputs/checkpoints/vicreg/small_cnn/seed42/student_backbone.pth \
-  --output-dir outputs/features/vicreg/small_cnn/seed42 \
-  --batch-size 64 \
-  --num-workers 4
-```
-
-The output directory contains `features.npy`, `labels.npy`, and `indices.npy`;
-rows in these files correspond to the saved original dataset indices. The
-cache includes both training and test samples, so use only training indices
-when tuning and keep test indices held out for final evaluation. Features are
-saved raw; preprocessing is deferred to the SVM pipeline so the scaler is
-fitted separately inside each cross-validation fold. Run
-`python3 -m evaluation.extract_features --help` for all options.
-
-## Row A Random-Baseline Feature Extraction
-Extract row-A features for each random initialization and student size:
 
 ```bash
 python3 -m training.random_baseline \
   --eurosat-root datasets/EuroSAT_RGB \
   --train-pkl datasets/eurosat_train_subsets.pkl \
   --test-pkl datasets/eurosat_test_subset.pkl \
-  --student-cnn small \
-  --seeds 42 43 44 \
-  --batch-size 64 \
-  --num-workers 4
+  --student-cnn small --seeds 42 43 44 \
+  --batch-size 64 --num-workers 4 --output-dir outputs/features/full/random_baseline
+
+python3 -m training.random_baseline \
+  --eurosat-root datasets/EuroSAT_RGB \
+  --train-pkl datasets/eurosat_train_subsets.pkl \
+  --test-pkl datasets/eurosat_test_subset.pkl \
+  --student-cnn large --seeds 42 43 \
+  --batch-size 64 --num-workers 4 --output-dir outputs/features/full/random_baseline
 ```
 
-This creates one deterministic feature cache per `(student variant, seed)` under
-`outputs/features/random_baseline/{small_cnn,larger_cnn}/seed<seed>`. The two
-architectures are selected with `--student-cnn small` and `--student-cnn large`.
-The models are randomly
-initialized, receive no pretraining, and are kept in `eval()` mode during
-feature extraction. Keeping BatchNorm in `eval()` uses its default running
-statistics and avoids making the extracted features depend on the extraction
-batch composition. Run a separate command with `--student-cnn large --seeds 42 43` for the larger
-variant. Preserve per-seed results and report individual runs for the two-seed
-variant.
+- `--student-cnn`: student architecture; run separately for `small` and `large`.
+- `--seeds`: repeatable random initializations.
+- `--train-pkl` / `--test-pkl`: define which labeled and held-out samples are used.
+- `--batch-size` / `--num-workers`: extraction batch and data-loader parallelism.
+- `--output-dir`: root for the per-size/per-seed feature caches.
 
-## SVM Probing and Hyperparameter Tuning
-Tune the SVM parameters once on the direct-training (row B) VICReg features,
-using only the full labeled training split. The grid search uses 5-fold
-stratified CV and searches a small C/gamma grid for the RBF kernel:
+#### VICReg training
+
+```bash
+make train-vicreg
+```
+
+```bash
+python3 -m training.train_vicreg \
+  --config configs/vicreg.json \
+  --student-cnn small --seeds 42 43 44 \
+  --output-dir outputs/checkpoints/full/vicreg
+
+python3 -m training.train_vicreg \
+  --config configs/vicreg.json \
+  --student-cnn large --seeds 42 43 \
+  --output-dir outputs/checkpoints/full/vicreg
+```
+
+- `--config`: supplies VICReg loss, augmentation, epochs, learning rate, and data settings.
+- `--student-cnn`: selects `SmallStudent` or `LargerStudent`.
+- `--seeds`: one checkpoint and log directory per seed.
+- `--output-dir`: root for VICReg checkpoints and TensorBoard logs.
+
+#### DINO distillation and projector ablation
+
+```bash
+make train-distillation
+make distillation-ablation
+```
+
+```bash
+python3 -m training.train_distillation \
+  --config configs/vicreg.json \
+  --student-cnn small --seeds 42 43 44 \
+  --projector-type mlp \
+  --teacher-checkpoint dino_deitsmall16_pretrain.pth \
+  --output-dir outputs/checkpoints/full/distillation
+
+python3 -m training.train_distillation \
+  --config configs/vicreg.json \
+  --student-cnn large --seeds 42 43 \
+  --projector-type mlp \
+  --teacher-checkpoint dino_deitsmall16_pretrain.pth \
+  --output-dir outputs/checkpoints/full/distillation
+
+python3 -m training.train_distillation \
+  --config configs/vicreg.json \
+  --student-cnn small --seeds 42 43 44 \
+  --projector-type linear \
+  --teacher-checkpoint dino_deitsmall16_pretrain.pth \
+  --output-dir outputs/checkpoints/full/distillation
+
+python3 -m training.train_distillation \
+  --config configs/vicreg.json \
+  --student-cnn large --seeds 42 43 \
+  --projector-type linear \
+  --teacher-checkpoint dino_deitsmall16_pretrain.pth \
+  --output-dir outputs/checkpoints/full/distillation
+```
+
+- `--projector-type`: `mlp` is the default model; `linear` is the required ablation.
+- `--teacher-checkpoint`: pretrained DINO ViT-S/16 weights used as the frozen target.
+- The remaining parameters have the same meaning as the VICReg training commands.
+
+### 3. Extract cached features
+
+```bash
+make baseline-features
+make vicreg-features
+make distillation-features
+make distillation-linear-features
+make teacher-features
+```
+
+Key Bash equivalents:
+
+```bash
+python3 -m evaluation.extract_features \
+  --config configs/vicreg.json --approach vicreg \
+  --student-cnn small --seeds 42 43 44 \
+  --checkpoint-root outputs/checkpoints/full/vicreg \
+  --output-dir outputs/features/full/vicreg
+
+python3 -m evaluation.extract_features \
+  --config configs/vicreg.json --approach vicreg \
+  --student-cnn large --seeds 42 43 \
+  --checkpoint-root outputs/checkpoints/full/vicreg \
+  --output-dir outputs/features/full/vicreg
+
+python3 -m evaluation.extract_features \
+  --config configs/vicreg.json --approach distillation \
+  --student-cnn small --seeds 42 43 44 \
+  --checkpoint-root outputs/checkpoints/full/distillation \
+  --output-dir outputs/features/full/distillation
+
+python3 -m evaluation.dino_extract_features \
+  --eurosat-root datasets/EuroSAT_RGB \
+  --checkpoint-path dino_deitsmall16_pretrain.pth \
+  --output-dir outputs/features/full/dino_vits16 \
+  --batch-size 64 --num-workers 4
+```
+
+- `--config`: provides dataset and model settings for extraction.
+- `--approach`: identifies the encoder family in feature and result directories.
+- `--checkpoint-root`: directory containing trained checkpoints.
+- `--output-dir`: root for extracted `.npy` feature caches.
+- `--checkpoint-path`: exact DINO teacher checkpoint used for frozen-feature extraction.
+- `--batch-size` / `--num-workers`: extraction throughput settings.
+
+A standalone, config-driven extraction is also available:
+
+```bash
+python3 -m evaluation.extract_features \
+  --config outputs/checkpoints/full/vicreg/small_cnn/seed42/vicreg.json \
+  --checkpoint-path outputs/checkpoints/full/vicreg/small_cnn/seed42/student_backbone.pth \
+  --output-dir outputs/features/full/vicreg/small_cnn/seed42 \
+  --batch-size 64 --num-workers 4
+```
+
+### 4. Tune and run probes
+
+```bash
+make svm-gridsearch
+make probes
+make teacher-probes
+```
+
+Tune linear and RBF SVM parameters once on one VICReg cache:
 
 ```bash
 python3 -m evaluation.svm_gridsearch \
-  --features-dir outputs/features/vicreg/small_cnn/seed42 \
-  --kernel rbf \
-  --seed 42 \
-  --output-dir outputs/runs/probes
+  --features-dir outputs/features/full/vicreg/small_cnn/seed42 \
+  --kernel rbf --seed 42 --n-splits 5 \
+  --n-jobs 4 --output-dir outputs/runs/probes/full
+
+python3 -m evaluation.svm_gridsearch \
+  --features-dir outputs/features/full/vicreg/small_cnn/seed42 \
+  --kernel linear --seed 42 --n-splits 5 \
+  --n-jobs 4 --output-dir outputs/runs/probes/full
 ```
 
-The grid search uses one designated VICReg cache and saves the fixed parameters
-under `outputs/runs/probes/svm_gridsearch/vicreg/<student-size>/` (including a seed
-directory when the cache identifies one). `--seed` controls the cross-validation
-split and `LinearSVC` randomness. Repeat with `--kernel linear` for the linear SVM.
-Use the same parameter file for every seed and encoder; do not tune separately
-for each seed.
+- `--features-dir`: VICReg cache used for tuning only.
+- `--kernel`: `rbf` searches C/gamma; `linear` searches C.
+- `--seed`: controls cross-validation splitting and LinearSVC randomness.
+- `--n-splits`: number of stratified cross-validation folds.
+- `--n-jobs`: number of parallel search jobs.
+- `--output-dir`: writes tuned parameter JSON files.
+
+Run the probes for all encoders and student sizes:
 
 ```bash
-python3 -m evaluation.svm_evaluate \
-  --feature-dir outputs/features \
-  --approach random_baseline \
-  --student-cnn small \
-  --seeds 42 43 44 \
-  --params outputs/runs/probes/svm_gridsearch/vicreg/small_cnn/seed42/svm_gridsearch_rbf.json \
-  --output-dir outputs/runs/probes
+make knn-probes
+make svm-rbf-probes
+make svm-linear-probes
+make teacher-probes
 ```
 
-`evaluation.svm_evaluate` supports both `linear` and `rbf` parameter files and
-reports test accuracy at 1%, 10%, 50%, and 100% of the labeled training set,
-for each draw in the training-subset pickle. It saves per-seed results and
-summaries under `outputs/runs/probes/svm_evaluation/<approach>/<student-size>/<seed>/<kernel>/`
-and pooled seed/draw results under
-`outputs/runs/probes/svm_evaluation/<approach>/<student-size>/aggregate/<kernel>/`. The pooled
-summary reports the mean and standard deviation across seeds and labeled
-subset draws. The repeated identical 100% draws are counted once per seed in
-the pooled summary. Parameter counts and cost metadata are read from
-`metadata.json` when present. Do not tune on test data or separately for each
-seed or encoder. Use the JSON file produced by `svm_gridsearch.py` for the
-matching kernel. Run
-`python3 -m evaluation.svm_evaluate --help` for the evaluator options.
-
-## SVM Label-Efficiency Curve
-After evaluating all desired seeds, create a log-scale curve from the nested
-per-seed and aggregate summaries:
-
-```bash
-python3 -m evaluation.svm_evaluate \
-  --feature-dir outputs/features \
-  --approach random_baseline \
-  --student-cnn small \
-  --seeds 42 43 44 \
-  --params outputs/runs/probes/svm_gridsearch/vicreg/small_cnn/seed42/svm_gridsearch_linear.json \
-  --output-dir outputs/runs/probes
-```
-
-Use the RBF parameter JSON in the evaluation command instead for RBF results.
-Plot the nested summaries with:
-
-```bash
-python3 -m evaluation.plot_label_efficiency \
-  --probe linear \
-  --input-dir outputs/runs/probes/svm_evaluation
-```
-
-The standalone `evaluation.plot_label_efficiency` script supports
-`--probe linear`, `--probe rbf`, or `--probe knn`.
-
-## KNN Label-Efficiency Curve
-The KNN evaluator writes per-seed and combined summaries. Run the plot script
-to generate a log-scale curve from those summaries:
+Representative direct Bash calls:
 
 ```bash
 python3 -m evaluation.knn_evaluate \
-  --feature-dir outputs/features \
-  --approach vicreg \
-  --student-cnn small \
-  --seeds 42 \
-  --output-dir outputs/runs/probes
+  --feature-dir outputs/features/full \
+  --approach vicreg --student-cnn small --seeds 42 43 44 \
+  --train-pkl datasets/eurosat_train_subsets.pkl \
+  --test-pkl datasets/eurosat_test_subset.pkl \
+  --max-neighbors 20 --n-jobs 4 \
+  --output-dir outputs/runs/probes/full
+
+python3 -m evaluation.svm_evaluate \
+  --feature-dir outputs/features/full \
+  --approach vicreg --student-cnn small --seeds 42 43 44 \
+  --params outputs/runs/probes/full/svm_gridsearch/vicreg/small_cnn/seed42/svm_gridsearch_linear.json \
+  --output-dir outputs/runs/probes/full
 ```
 
-For row A, pass every seed cache in the same command to aggregate both random
-initializations and labeled-subset draws:
+- `--feature-dir`: root containing the extracted feature caches.
+- `--approach`: encoder family to evaluate.
+- `--student-cnn` / `--seeds`: student size and seed caches to aggregate.
+- `--train-pkl` / `--test-pkl`: training-subset and held-out-test indices.
+- `--max-neighbors`: maximum k considered by k-NN (`k` is capped by the smallest labeled class).
+- `--params`: VICReg-tuned SVM parameter JSON; use the linear or RBF file for the corresponding probe and do not tune separately by encoder or seed.
+
+The KNN and SVM evaluators cover 1%, 10%, 50%, and 100% labeled training fractions. The SVM grid-search parameters are shared across encoders and seeds.
+
+### 5. Generate tables, plots, and diagnostics
 
 ```bash
-python3 -m evaluation.knn_evaluate \
-  --feature-dir outputs/features \
-  --approach random_baseline \
-  --student-cnn small \
-  --seeds 42 43 44 \
-  --output-dir outputs/runs/probes
-```
-
-Results are saved beneath `outputs/runs/probes/knn_evaluation/`. Row-A per-seed
-results and summaries go into directories such as
-`random_baseline/small_cnn/seed42/`; the pooled seed/draw results are in the
-sibling `random_baseline/small_cnn/aggregate/` directory. The KNN probe uses
-cosine distance and, for every labeled subset and draw, chooses
-`k = min(20, minimum labeled examples per class)`. Feature L2 normalization
-and StandardScaler preprocessing are fitted consistently within each probe
-training split. To create a label-efficiency plot from the nested KNN summaries,
-run `python3 -m evaluation.plot_label_efficiency --probe knn --input-dir outputs/runs/probes`.
-
-## Representation Diagnostics
-Run the Section 3.7 diagnostics on the held-out test features for every
-encoder. Repeat `--features-dir` once per cache:
-
-```bash
-python3 -m evaluation.representation_diagnostics \
-  --features-dir outputs/features/vicreg/small_cnn/seed42 \
-  --features-dir outputs/features/dino_vits16 \
-  --output-dir outputs/runs/probes/representation_diagnostics
-```
-
-The script uses the same held-out test indices for all encoders, L2-normalizes
-the cached features, and runs k-means with one cluster per test class. It saves
-NMI and ARI in `representation_metrics.csv`, t-SNE coordinates in
-`tsne_coordinates.csv`, and a comparable panel in `tsne_projections.png`.
-The t-SNE legend uses the EuroSAT class names from the dataset directory.
-All encoders use the same t-SNE perplexity and random seed; override them with
-`--perplexity` and `--random-state` if needed. Run
-`python3 -m evaluation.representation_diagnostics --help` for all options.
-
-## EuroSAT sample figure
-Generate a reproducible grid containing five randomly selected images from
-each EuroSAT class:
-
-```bash
+make diagnostics
+make encoder-costs
+make compute-cost-table
+make join-probe-costs
+make final-results
+make plots
 make plot-dataset-samples
 ```
 
-The figure is saved to `outputs/figures/eurosat_samples.png`. Run
-`python3 -m scripts.plot_dataset_samples --help` to choose another dataset
-directory, output path, or random seed.
+Direct equivalents:
 
+```bash
+python3 -m evaluation.representation_diagnostics \
+  --features-dir outputs/features/full/random_baseline/small_cnn/seed42 \
+  --features-dir outputs/features/full/vicreg/small_cnn/seed42 \
+  --features-dir outputs/features/full/distillation/projector_mlp/small_cnn/seed42 \
+  --features-dir outputs/features/full/distillation/projector_linear/small_cnn/seed42 \
+  --features-dir outputs/features/full/dino_vits16 \
+  --eurosat-root datasets/EuroSAT_RGB \
+  --test-pkl datasets/eurosat_test_subset.pkl \
+  --perplexity 30 --random-state 42 \
+  --output-dir outputs/runs/probes/full/representation_diagnostics/small
 
+python3 -m scripts.measure_student_cost \
+  --teacher-checkpoint dino_deitsmall16_pretrain.pth \
+  --output outputs/runs/probes/full/encoder_costs.csv \
+  --warmup 50 --iterations 200 --latency-batch-size 1
+
+python3 -m evaluation.compute_cost_table \
+  --checkpoint-root outputs/checkpoints/full \
+  --teacher-feature-dir outputs/features/full/dino_vits16 \
+  --output-csv outputs/runs/probes/full/compute_costs.csv \
+  --small-seeds 42 43 44 --large-seeds 42 43
+
+python3 -m evaluation.join_encoder_costs \
+  --costs-csv outputs/runs/probes/full/encoder_costs.csv \
+  --results-dir outputs/runs/probes/full \
+  --output-csv outputs/runs/probes/full/summarized_results.csv
+
+python3 -m scripts.create_final_results \
+  --input-csv outputs/runs/probes/full/summarized_results.csv \
+  --output-csv outputs/runs/probes/full/final_results.csv
+
+python3 -m scripts.plot_dataset_samples \
+  --eurosat-root datasets/EuroSAT_RGB \
+  --output outputs/runs/probes/full/eurosat_samples.png \
+  --random-state 42
+```
+
+- `--features-dir`: repeat once per encoder cache; every cache uses the same held-out test split.
+- `--perplexity`: t-SNE neighborhood setting; keep it fixed across encoders for a fair comparison.
+- `--random-state`: random seed for reproducible t-SNE results.
+- `--warmup` / `--iterations`: number of untimed and timed encoder forward passes.
+- `--latency-batch-size`: batch size used for latency measurements.
+- `--checkpoint-root` / `--teacher-feature-dir`: source checkpoints and teacher metadata.
+- `--small-seeds` / `--large-seeds`: seeds aggregated into the compute table.
+- `--costs-csv` / `--results-dir` / `--output-csv`: cost input, probe-result input, and combined-output paths.
+- `--input-csv` / `--output-csv`: create the final aggregated CSV.
+- `--eurosat-root` / `--output` / `--random-state`: sample-grid dataset, image destination, and reproducibility seed.
+
+For label-efficiency and distillation-gap plots:
+
+```bash
+make plot-label-efficiency-svm-linear
+make plot-label-efficiency-svm-rbf
+make plot-label-efficiency-knn
+make plot-distillation-gap-combined
+```
+
+```bash
+python3 -m evaluation.plot_label_efficiency \
+  --probe linear --input-dir outputs/runs/probes/full/svm_evaluation \
+  --output-dir outputs/runs/probes/full/label_efficiency
+
+python3 -m evaluation.plot_label_efficiency \
+  --probe rbf --input-dir outputs/runs/probes/full/svm_evaluation \
+  --output-dir outputs/runs/probes/full/label_efficiency
+
+python3 -m evaluation.plot_label_efficiency \
+  --probe knn --input-dir outputs/runs/probes/full \
+  --output-dir outputs/runs/probes/full/label_efficiency
+
+python3 -m evaluation.plot_distillation_gap \
+  --combined \
+  --output-dir outputs/runs/probes/full/destillation_gaps
+```
+
+- `--probe`: selects `linear`, `rbf`, or `knn` results.
+- `--input-dir`: directory containing nested probe summaries.
+- `--output-dir`: destination for generated figures and tables.
+- `--projector-type`: `all` compares MLP and linear distillation projectors.
+- `--combined`: used by the Make target to combine KNN and both SVM gap plots.
+
+### 6. Run everything or a smoke test
+
+```bash
+make run-experiments
+```
+
+This runs feature extraction, training, tuning, probes, diagnostics, plots, cost analysis, and final result aggregation in one pipeline.
+
+```bash
+make run-experiments-smoke
+```
+
+The smoke target reuses the same pipeline with `configs/smoke.json`, smoke output directories, 2 SVM cross-validation splits, 16-image extraction batches, and no data-loader workers.
+
+### Useful Make shortcuts
+
+- `make vicreg-small` or `make vicreg-large`: train only one VICReg student size.
+- `make distillation-small` or `make distillation-large`: train only one MLP-distilled student size.
+- `make distillation-small-linear` or `make distillation-large-linear`: train only one linear-projector ablation size.
+- `make svm-gridsearch-linear` or `make svm-gridsearch-rbf`: tune only one SVM kernel.
+- `make tensorboard`: open logs from `outputs/checkpoints/` on port 6006.
+- `make clean`: remove generated files under `outputs/`.
