@@ -13,7 +13,6 @@ from data.dataloaders import load_test_indices, get_data
 from data.eurosat import EuroSAT
 from evaluation.utils import (
     get_aggregate_encoder_name,
-    get_cache_seed,
     get_encoder_name,
     load_feature_metadata,
 )
@@ -63,6 +62,37 @@ def fit_kmeans(features, labels, n_clusters, random_state, n_init=10):
     }
     return metrics
 
+
+def get_tsne_title(feature_dir, metadata, encoder):
+    approach = metadata.get("approach")
+    if approach is None:
+        normalized_parts = " ".join(str(part).lower() for part in feature_dir.parts)
+        if "random_baseline" in normalized_parts:
+            approach = "random_baseline"
+        elif "vicreg" in normalized_parts:
+            approach = "vicreg"
+        elif "distillation" in normalized_parts:
+            approach = "distillation"
+        elif "dino" in normalized_parts or "teacher" in normalized_parts:
+            approach = "teacher_encoding"
+
+    if approach == "random_baseline":
+        return "Random Baseline (Row A)"
+    if approach == "vicreg":
+        return "VICReg (Row B)"
+    if approach == "distillation":
+        projector_type = str(metadata.get("projector_type", "")).lower()
+        if not projector_type:
+            normalized = " ".join(
+                str(part).lower() for part in feature_dir.parts
+            )
+            projector_type = "linear" if "projector_linear" in normalized else "mlp"
+        return f"Distillation - {projector_type.upper()} (Row C)"
+    if approach == "teacher_encoding":
+        return "DINO ViT-S/16 (Row D)"
+    return get_aggregate_encoder_name(encoder)
+
+
 def main():
     args = parse_args()
 
@@ -94,12 +124,7 @@ def main():
         features = normalize(features, norm="l2")
         metadata = load_feature_metadata(feature_dir)
         encoder = get_encoder_name(feature_dir, metadata)
-        seed = get_cache_seed(feature_dir, metadata)
-        title = (
-            f"{get_aggregate_encoder_name(encoder)} (Seed {seed})"
-            if seed is not None
-            else encoder
-        )
+        title = get_tsne_title(feature_dir, metadata, encoder)
         encoder_data.append((encoder, title, features, labels))
 
     labels = reference_labels
@@ -202,7 +227,7 @@ def main():
         legend_axis.legend(
             handles,
             legend_labels,
-            title="True label",
+            title="Class",
             loc="center",
         )
         for axis in axes.flat[n_encoders + 1:]:
@@ -211,7 +236,7 @@ def main():
         figure.legend(
             handles,
             legend_labels,
-            title="True label",
+            title="Class",
             loc="outside right center",
         )
     plot_path = args.output_dir / "tsne_projections.png"
