@@ -162,19 +162,22 @@ instead of silently counted as zero.
 
 Run `make plot-distillation-gap`, `make plot-distillation-gap-knn`, or
 `make plot-distillation-gap-svm-rbf` to compare row C against row B using paired
-linear-SVM, KNN, or RBF-SVM results, respectively. Each target plots grouped
-bars for the C-minus-B accuracy difference in percentage points at each
-labeled-data fraction, with small and large students side by side. Bar color
-identifies the label fraction, hatching identifies student size, and error
-bars show one standard deviation over paired seed-level gaps (each seed's
-accuracy is averaged across its subset draws first). Each target runs both the
-main MLP projector and the linear-projector ablation, saving separate paired
-CSVs, summaries, and plots. Separate legends identify label fractions and
-student sizes with parameter counts; the script also reports how the mean gap
-changes with student size and whether B overtakes C. Each target writes its
+linear-SVM, KNN, or RBF-SVM results, respectively. Each produces separate MLP
+and linear-projector line plots of the C-minus-B accuracy gap in percentage
+points against training-data percentage on a logarithmic x-axis. Lines
+distinguish small and large students. Error bars show one standard deviation over paired
+seed-level gaps (each seed's accuracy is averaged across its subset draws
+first). The plots also report how the mean gap changes with student size and
+whether B overtakes C. Each target runs both projectors, saving separate
+paired CSVs, summaries, and plots, plus a
 probe-specific `distillation_gap_ablation_grid.csv` and report-ready
-`distillation_gap_ablation_table.md`, describing how switching from MLP to
-linear changes the gap for each student size. Results are saved under
+`distillation_gap_ablation_table.md`. Run `make plot-distillation-gap-combined`
+to create two three-panel images, each with KNN, linear-SVM, and RBF-SVM in one
+row: `distillation_gap_all_probes_mlp.png` and
+`distillation_gap_all_probes_linear.png`. `make plots` also generates both.
+They are saved under
+`outputs/runs/probes/destillation_gaps/` (or `outputs/runs/smoke/destillation_gaps/`
+for the smoke run). Individual plots are saved under
 `outputs/runs/probes/destillation_gaps/` for linear SVM,
 `outputs/runs/probes/destillation_gaps/knn/` for KNN, and
 `outputs/runs/probes/destillation_gaps/rbf_svm/` for RBF SVM (with the

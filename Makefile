@@ -27,7 +27,8 @@ SEEDS_LARGE := 42 43
         knn-probes svm-rbf-probes svm-linear-probes teacher-probes probes \
         plot-label-efficiency-svm-linear plot-label-efficiency-svm-rbf \
         plot-label-efficiency-knn plot-distillation-gap plot-distillation-gap-knn \
-        plot-distillation-gap-svm-rbf plot-dataset-samples plots diagnostics encoder-costs compute-cost-table join-probe-costs final-results run-experiments \
+        plot-distillation-gap-svm-rbf plot-distillation-gap-combined \
+        plot-dataset-samples plots diagnostics encoder-costs compute-cost-table join-probe-costs final-results run-experiments \
         run-experiments-smoke clean
 
 help:
@@ -63,6 +64,7 @@ help:
 	@echo "  plot-distillation-gap    Plot linear-SVM distillation gaps for both projectors"
 	@echo "  plot-distillation-gap-knn  Plot KNN distillation gaps"
 	@echo "  plot-distillation-gap-svm-rbf  Plot RBF-SVM distillation gaps"
+	@echo "  plot-distillation-gap-combined  Create MLP and linear three-panel plots"
 	@echo "  plot-dataset-samples     Plot five EuroSAT samples per class"
 	@echo "  plots                     Generate all experiment plots"
 	@echo "  run-experiments           Run the complete experiment pipeline (considering the subset generation is already done)"
@@ -280,7 +282,12 @@ plot-distillation-gap-svm-rbf:
 	  --projector-type all \
 	  --output-dir $(OUTPUT_RUNS)/destillation_gaps/rbf_svm
 
-plots: plot-label-efficiency-svm-linear plot-label-efficiency-svm-rbf plot-label-efficiency-knn plot-distillation-gap plot-distillation-gap-knn plot-distillation-gap-svm-rbf
+plot-distillation-gap-combined: plot-distillation-gap plot-distillation-gap-knn plot-distillation-gap-svm-rbf
+	$(PYTHON) -m evaluation.plot_distillation_gap \
+	  --combined \
+	  --output-dir $(OUTPUT_RUNS)/destillation_gaps
+
+plots: plot-label-efficiency-svm-linear plot-label-efficiency-svm-rbf plot-label-efficiency-knn plot-distillation-gap-combined
 	$(PYTHON) -m evaluation.plot_label_efficiency \
 	  --combined-mean-figure \
 	  --output-dir $(OUTPUT_RUNS)/label_efficiency

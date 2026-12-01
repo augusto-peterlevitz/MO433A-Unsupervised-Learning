@@ -3,7 +3,6 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
-from matplotlib.patches import Patch
 
 
 PAIR_COLUMNS = ["random_seed", "fraction", "student_size"]
@@ -63,6 +62,11 @@ def parse_args():
         "--output-dir",
         type=Path,
         default=Path("outputs/runs/probes/destillation"),
+    )
+    parser.add_argument(
+        "--combined",
+        action="store_true",
+        help="Combine all three probe summaries into one three-panel figure.",
     )
     return parser.parse_args()
 
@@ -400,113 +404,158 @@ def print_size_comparison(summary):
             )
 
 
-def plot_gaps(summary, output_path, projector_type, probe):
+def draw_gap_lines(ax, projector_summaries, probe):
     probe_label = PROBE_CONFIG[probe]["label"]
     student_sizes = ("small", "large")
-    fractions = sorted(summary["fraction"].unique())
+    fractions = sorted(
+        {
+            fraction
+            for summary in projector_summaries.values()
+            for fraction in summary["fraction"].unique()
+        }
+    )
     if not fractions:
         raise ValueError("No label fractions found in the distillation summary.")
+    if any(fraction <= 0 for fraction in fractions):
+        raise ValueError("Training-data fractions must be positive for a log x-axis.")
 
-    parameter_counts = {}
-    for student_size in student_sizes:
-        size_rows = summary[summary["student_size"] == student_size]
-        counts = size_rows["student_parameters"].unique()
-        if len(counts) != 1:
-            raise ValueError(
-                f"Expected one parameter count for {student_size} students, "
-                f"found {counts.tolist()}."
-            )
-        parameter_counts[student_size] = int(counts[0])
-
-    cell_rows = {}
-    for fraction in fractions:
+    student_colors = {"small": "tab:blue", "large": "tab:orange"}
+    projector_styles = {"mlp": "-", "linear": "--"}
+    for projector_type, summary in projector_summaries.items():
         for student_size in student_sizes:
-            cell = summary[
-                (summary["fraction"] == fraction)
-                & (summary["student_size"] == student_size)
-            ]
-            if len(cell) != 1:
+            size_rows = summary[
+                summary["student_size"] == student_size
+            ].sort_values("fraction")
+            if size_rows.empty:
                 raise ValueError(
-                    f"Expected one summary row for {fraction:.0%} labels and "
-                    f"{student_size} students, found {len(cell)}."
+                    f"No {student_size} student rows found for "
+                    f"{projector_type} {probe_label}."
                 )
-            cell_rows[(fraction, student_size)] = cell.iloc[0]
-
-    fig, ax = plt.subplots(figsize=(9, 5.5))
-    x_positions = range(len(fractions))
-    color_map = plt.get_cmap("tab10", len(fractions))
-    colors = [color_map(index) for index in range(len(fractions))]
-    student_hatches = {"small": "", "large": "///"}
-    bar_width = 0.34
-    student_spacing = 0.38
-    for fraction_index, fraction in enumerate(fractions):
-        for size_index, student_size in enumerate(student_sizes):
-            cell = cell_rows[(fraction, student_size)]
-            ax.bar(
-                fraction_index
-                + (size_index - (len(student_sizes) - 1) / 2) * student_spacing,
-                cell["mean_gap_pp"],
-                width=bar_width,
-                yerr=0.0 if pd.isna(cell["std_gap_pp"]) else cell["std_gap_pp"],
-                capsize=4,
-                color=colors[fraction_index],
-                edgecolor="black",
-                linewidth=0.7,
-                hatch=student_hatches[student_size],
-                error_kw={"elinewidth": 1, "capthick": 1},
+            if set(size_rows["fraction"]) != set(fractions):
+                raise ValueError(
+                    f"Incomplete label-fraction coverage for {student_size} "
+                    f"{projector_type} {probe_label} results."
+                )
+            counts = size_rows["student_parameters"].unique()
+            if len(counts) != 1:
+                raise ValueError(
+                    f"Expected one parameter count for {student_size} students, "
+                    f"found {counts.tolist()}."
+                )
+            ax.errorbar(
+                size_rows["fraction"] * 100.0,
+                size_rows["mean_gap_pp"],
+                yerr=size_rows["std_gap_pp"].fillna(0.0),
+                color=student_colors[student_size],
+                linestyle=projector_styles[projector_type],
+                marker="o",
+                linewidth=2,
+                markersize=5,
+                capsize=3,
+                label=student_size.title(),
             )
 
-    ax.axhline(0.0, color="black", linewidth=1, linestyle="--")
-    ax.set_xticks(list(x_positions))
+    fractions_percent = [fraction * 100.0 for fraction in fractions]
+    ax.set_xscale("log")
+    ax.set_xticks(fractions_percent)
     ax.set_xticklabels([f"{fraction:.0%}" for fraction in fractions])
-    ax.set_xlabel("Labeled training fraction")
-    ax.set_ylabel(f"C − B {probe_label} accuracy (percentage points)")
-    ax.set_title(
-        f"C − B {probe_label} gap by label fraction ({projector_type} projector)"
-    )
-    ax.grid(axis="y", linestyle="--", alpha=0.4)
+    ax.set_xlabel("Training data (%)")
+    ax.axhline(0.0, color="black", linewidth=1, linestyle="--")
+    ax.set_ylabel(f"C − B {probe_label} accuracy gap (percentage points)")
+    ax.grid(axis="both", linestyle="--", alpha=0.4)
     ax.set_axisbelow(True)
 
-    fraction_handles = [
-        Patch(
-            facecolor=colors[index],
-            edgecolor="black",
-            label=f"{fraction:.0%}",
-        )
-        for index, fraction in enumerate(fractions)
-    ]
-    fraction_legend = ax.legend(
-        handles=fraction_handles,
-        title="Label fraction",
-        loc="upper left",
-        bbox_to_anchor=(1.02, 1.0),
+
+def plot_gaps(summary, output_path, projector_type, probe):
+    fig, ax = plt.subplots(figsize=(7, 5.5))
+    draw_gap_lines(ax, {projector_type: summary}, probe)
+    ax.set_title(
+        f"C − B gap by training data ({projector_type} projector)"
     )
-    ax.add_artist(fraction_legend)
-    student_handles = [
-        Patch(
-            facecolor="white",
-            edgecolor="black",
-            hatch=student_hatches[student_size],
-            label=(
-                f"{student_size.title()} = "
-                f"{parameter_counts[student_size]:,} parameters"
-            ),
+    ax.legend(title="Student size")
+    fig.tight_layout()
+    fig.savefig(output_path, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
+def load_saved_summary(summary_path):
+    summary = pd.read_csv(summary_path)
+    required = {
+        "student_size",
+        "student_parameters",
+        "fraction",
+        "mean_gap_pp",
+        "std_gap_pp",
+    }
+    missing = required.difference(summary.columns)
+    if missing:
+        raise ValueError(
+            f"{summary_path} is missing columns: {sorted(missing)}"
         )
-        for student_size in student_sizes
-    ]
-    ax.legend(
-        handles=student_handles,
-        title="Student",
-        loc="upper left",
-        bbox_to_anchor=(1.02, 0.48),
+    if summary.duplicated(["student_size", "fraction"]).any():
+        raise ValueError(f"{summary_path} has duplicate size/fraction rows.")
+    return summary
+
+
+def plot_combined_gaps(output_dir, projector_type, output_path):
+    probe_summaries = {}
+    for probe in ("knn", "linear", "rbf"):
+        if probe == "knn":
+            probe_dir = output_dir / "knn"
+        elif probe == "rbf":
+            probe_dir = output_dir / "rbf_svm"
+        else:
+            probe_dir = output_dir
+        summary_path = (
+            probe_dir / f"distillation_gap_{projector_type}_summary.csv"
+        )
+        if not summary_path.is_file():
+            raise FileNotFoundError(
+                f"Cannot build combined figure; summary not found: "
+                f"{summary_path}"
+            )
+        probe_summaries[probe] = load_saved_summary(summary_path)
+
+    fig, axes = plt.subplots(1, 3, figsize=(18, 5.5), sharey=True)
+    for ax, probe in zip(axes, ("knn", "linear", "rbf")):
+        draw_gap_lines(ax, {projector_type: probe_summaries[probe]}, probe)
+        ax.set_title(PROBE_CONFIG[probe]["label"])
+
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(
+        handles,
+        labels,
+        title="Student size",
+        loc="lower center",
+        ncol=2,
+        bbox_to_anchor=(0.5, -0.02),
     )
-    fig.subplots_adjust(left=0.12, right=0.72, bottom=0.12, top=0.9)
+    fig.suptitle(
+        f"C − B distillation accuracy gaps ({projector_type.upper()} projector)",
+        y=1.02,
+    )
+    fig.tight_layout(rect=(0, 0.1, 1, 0.96))
     fig.savefig(output_path, dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
 def main():
     args = parse_args()
+    if args.combined:
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+        for projector_type in ("linear", "mlp"):
+            combined_path = (
+                args.output_dir
+                / f"distillation_gap_all_probes_{projector_type}.png"
+            )
+            plot_combined_gaps(
+                args.output_dir,
+                projector_type,
+                combined_path,
+            )
+            print(f"Combined KNN/SVM gap plot saved to {combined_path}")
+        return
+
     if not args.input_dir.is_dir():
         raise FileNotFoundError(f"Probe result directory not found: {args.input_dir}")
 
