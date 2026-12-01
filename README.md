@@ -1,89 +1,47 @@
 # MO433A-Unsupervised-Learning
 
-## Environment setup (optional)
+## Quick Start
 
-Conda is optional. To use it directly on your host, create and activate the
-`mo433` environment, then install the project requirements with pip:
+The repository provides Make targets that run the project steps. For running the experiments pipeline at once, follow these steps:
 
+1. Build and run the environment:
 ```bash
-conda create -n mo433 python=3.8.10
-conda activate mo433
-python3 -m pip install --upgrade pip
-python3 -m pip install -r requirements.txt
+make docker-build
+make docker-run
 ```
 
-Alternatively, build the Docker image to use the project without creating a
-host Conda environment:
-
-```bash
-docker build -t mo433-unsupervised .
-```
-
-Run an interactive container with the repository mounted so downloaded datasets
-and generated outputs persist on the host:
-
-```bash
-docker run --shm-size=2g --rm -it \
-  -p 6006:6006 \
-  -v "$PWD:/workspace" \
-  -w /workspace \
-  mo433-unsupervised
-```
-
-Inside the container, start TensorBoard with `make tensorboard` and open
-`http://localhost:6006` on the host.
-
-Inside the container, download the dataset and DINO weights and run the
-experiment Make targets as usual:
-
-```bash
-make download-assets
-make generate-subsets
-make run-experiments
-```
-
-To check that the full pipeline is wired up without using the standard output
-directories, run:
-
-```bash
-make run-experiments-smoke
-```
-
-This uses `configs/smoke.json` (one training epoch, batch size 16, and no data
-loader workers), retains the seed counts required by the training scripts, and
-reduces SVM cross-validation to two folds. It still processes the complete
-dataset and runs all pipeline stages, including teacher extraction and
-diagnostics, so it is a wiring/integration check rather than a quick unit test.
-Checkpoints, feature caches, and reports are written under
-`outputs/{checkpoints,features,runs}/smoke/`. Downloaded assets and generated
-subset files are still required.
-
-The container is started with 2 GB of shared memory for PyTorch DataLoader
-workers. If launching it manually, keep `--shm-size=2g`; Docker's small default
-shared-memory segment can cause worker bus errors. For GPU training, also pass
-`--gpus all` to `docker run` and ensure the host has NVIDIA Container Toolkit
-installed. CPU execution remains available without it.
-
-## Download required assets
-Download both the EuroSAT RGB dataset and the pretrained DINO ViT-S/16 weights
-with:
-
-```bash
-make download-assets
-```
-
-To download only one asset:
+2. Download the EuroSAT RGB dataset (if now downloaded):
 
 ```bash
 make download-eurosat
+```
+ 
+3. Download the pretrained DINO ViT-S/16 weights (if now downloaded):
+
+```bash
 make download-dino
+````
+
+4. Create the subsets (if not created):
+
+```bash
+make generate-subsets
 ```
 
-The EuroSAT archive is downloaded into `datasets/EuroSAT.zip` and extracted
-under `datasets/`. The Make target exposes the class folders at
-`datasets/EuroSAT_RGB`. The DINO checkpoint is saved as
-`dino_deitsmall16_pretrain.pth` in the repository root.
+5. Run all the project experiments at once:
 
+```bash
+make run-experiments
+```
+
+6. (Optiomal) Launch Tensorboard:
+```bash
+make tensorboard
+```
+
+Targets are independent so they can be rerun without executing unrelated work.  Run `make help` to list them. All existing module commands of the sections above remain valid.
+
+## Running the experiments separattly
 
 ## Subset Generation
 Generate labeled EuroSAT subset indices and save them to a pickle file:
@@ -614,51 +572,3 @@ The figure is saved to `outputs/figures/eurosat_samples.png`. Run
 directory, output path, or random seed.
 
 
-## Makefile experiment pipeline
-The repository provides Make targets that run the project steps while preserving
-the `outputs/checkpoints`, `outputs/features`, and `outputs/runs/probes` layout.
-
-### Docker targets
-
-For running all experiments at once, follow these steps:
-
-1. Build and run the environment:
-```bash
-make docker-build
-make docker-run
-```
-
-
-Alternativally you can use conda environment (if not created):
-  ```bash
-  conda create -n mo433 python=3.8.10
-  conda activate mo433
-  python3 -m pip install --upgrade pip
-  python3 -m pip install -r requirements.txt
-  ```
-
-2. Download the EuroSAT RGB dataset (if now downloaded):
-
-```bash
-make download-eurosat
-```
- 
-3. Download the pretrained DINO ViT-S/16 weights (if now downloaded):
-
-```bash
-make download-dino
-````
-
-4. Create the subsets (if not created):
-
-```bash
-make generate-subsets
-```
-
-5. Run all the project experiments at once:
-
-```bash
-make run-experiments
-```
-
-Targets are independent so they can be rerun without executing unrelated work.  Run `make help` to list them. All existing module commands of the sections above remain valid.
