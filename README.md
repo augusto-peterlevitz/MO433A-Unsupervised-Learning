@@ -1,6 +1,6 @@
 # MO433A-Unsupervised-Learning
 
-## Project overview
+## 1. Project overview
 
 This repository reproduces an experimental comparison of unsupervised representations for EuroSAT satellite-image classification. It compares a random baseline, a directly trained student, DINO-to-student distillation, and the frozen DINO teacher. The students are evaluated by label efficiency, representation quality, parameter count, and inference latency.
 
@@ -13,13 +13,32 @@ This repository reproduces an experimental comparison of unsupervised representa
 
 The implementation also includes a required MLP-versus-linear projector ablation for row C, KNN and linear/RBF-SVM probing, representation diagnostics, and experiment plots. For the complete protocol, architecture requirements, grading criteria, and research questions, see the [project specification (PDF)](./mo433_project.pdf).
 
-## Contents
+## 2. Contents
 
-- [Quick Start](#quick-start) — run the complete pipeline with Make targets.
-- [Step-by-step run](#step-by-step-run) — prepare the environment, train models, extract features, run probes, and generate results.
-- [Useful Make shortcuts](#useful-make-shortcuts) — run individual stages or clean generated outputs.
+1. [Project overview](#1-project-overview)
+   - Experiment rows A–D and their roles.
+   - Link to the full project specification.
+2. [Quick Start](#3-quick-start)
+   - Build and run Docker.
+   - Download assets and generate subsets.
+   - Run the complete pipeline or launch TensorBoard.
+3. [Step-by-step run](#4-step-by-step-run)
+   - [4.1 Shared settings](#41-shared-settings) — common paths, seeds, architectures, and CLI parameters.
+   - [4.2 Prepare the environment](#42-prepare-the-environment) — Docker and TensorBoard commands.
+   - [4.3 Prepare data and subsets](#43-prepare-data-and-subsets) — download EuroSAT/DINO assets and create labeled subsets.
+   - [4.4 Train encoders](#44-train-encoders)
+     - [4.4.1 Random baseline](#441-random-baseline)
+     - [4.4.2 VICReg training](#442-vicreg-training)
+     - [4.4.3 DINO distillation and projector ablation](#443-dino-distillation-and-projector-ablation)
+   - [4.5 Extract cached features](#45-extract-cached-features) — save train/test features for every encoder.
+   - [4.6 Tune and run probes](#46-tune-and-run-probes) — tune SVM parameters and run KNN/SVM evaluation.
+   - [4.7 Generate tables, plots, and diagnostics](#47-generate-tables-plots-and-diagnostics) — create costs, plots, metrics, and final results.
+   - [4.8 Run everything or a smoke test](#48-run-everything-or-a-smoke-test) — full reproduction or a reduced check.
+4. [Useful Make shortcuts](#5-useful-make-shortcuts)
+   - Run only one student size, distillation variant, or SVM tuning kernel.
+   - Open TensorBoard or remove generated outputs.
 
-## Quick Start
+## 3. Quick Start
 
 The repository provides Make targets that run the project steps. For running the experiments pipeline **at once**, from training to generating the plots, follow these steps:
 
@@ -60,11 +79,11 @@ make tensorboard
 
 Targets are independent so they can be rerun without executing unrelated work.  Run `make help` to list them. All existing module commands of the sections above remain valid.
 
-## Step-by-step run
+## 4. Step-by-step run
 
 This section describes the pipeline step by step. The Make targets use the default full-run paths and seeds. **Alternatively**, you can run the equivalent Bash commands when you need finer control over the parameters used in each step.
 
-### Shared settings
+### 4.1 Shared settings
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -81,7 +100,7 @@ This section describes the pipeline step by step. The Make targets use the defau
 | `--approach` | required by evaluators | Encoder identifier: `random_baseline`, `vicreg`, `distillation`, or `teacher_encoding`. |
 | `--projector-type` | `mlp` or `linear` | Distillation projection head used for feature alignment. |
 
-### 1. Prepare the environment
+### 4.2 Prepare the environment
 
 #### Make shortcut
 
@@ -132,7 +151,7 @@ python3 -m tensorboard.main \
 - `--host`: interface on which TensorBoard listens.
 - `--port`: HTTP port used to open TensorBoard in a browser.
 
-### 2. Prepare data and subsets
+### 4.3 Prepare data and subsets
 
 #### Make shortcut
 
@@ -164,7 +183,7 @@ python3 -m data.generate_subsets \
 - `--test-fraction`: fraction held out for the final test set (between 0 and 1).
 - `--test-pkl`: destination for held-out test indices.
 
-### 3. Train encoders
+### 4.4 Train encoders
 
 | Project row | Make target | Output |
 |---|---|---|
@@ -174,7 +193,7 @@ python3 -m data.generate_subsets \
 | C: DINO distillation, linear | `make distillation-ablation` | Linear-projector ablation checkpoints |
 | D: frozen DINO teacher | `make teacher-features` | Frozen-teacher features under `outputs/features/full/dino_vits16/` |
 
-#### Random baseline — Make and Bash alternatives
+#### 4.4.1 Random baseline
 
 ```bash
 make random-baseline
@@ -204,7 +223,7 @@ python3 -m training.random_baseline \
 - `--batch-size` / `--num-workers`: extraction batch and data-loader parallelism.
 - `--output-dir`: root for the per-size/per-seed feature caches.
 
-#### VICReg training — Make and Bash alternatives
+#### 4.4.2 VICReg training
 
 ```bash
 make train-vicreg
@@ -229,7 +248,7 @@ python3 -m training.train_vicreg \
 - `--seeds`: one checkpoint and log directory per seed.
 - `--output-dir`: root for VICReg checkpoints and TensorBoard logs.
 
-#### DINO distillation and projector ablation — Make and Bash alternatives
+#### 4.4.3 DINO distillation and projector ablation
 
 ```bash
 make train-distillation
@@ -272,7 +291,7 @@ python3 -m training.train_distillation \
 - `--teacher-checkpoint`: pretrained DINO ViT-S/16 weights used as the frozen target.
 - The remaining parameters have the same meaning as the VICReg training commands.
 
-### 4. Extract cached features
+### 4.5 Extract cached features
 
 #### Make shortcuts
 
@@ -329,7 +348,7 @@ python3 -m evaluation.extract_features \
   --batch-size 64 --num-workers 4
 ```
 
-### 5. Tune and run probes
+### 4.6 Tune and run probes
 
 #### Make shortcuts
 
@@ -400,7 +419,7 @@ python3 -m evaluation.svm_evaluate \
 
 The KNN and SVM evaluators cover 1%, 10%, 50%, and 100% labeled training fractions. The SVM grid-search parameters are shared across encoders and seeds.
 
-### 6. Generate tables, plots, and diagnostics
+### 4.7 Generate tables, plots, and diagnostics
 
 #### Make shortcuts
 
@@ -498,7 +517,7 @@ python3 -m evaluation.plot_distillation_gap \
 - `--projector-type`: `all` compares MLP and linear distillation projectors.
 - `--combined`: used by the Make target to combine KNN and both SVM gap plots.
 
-### 7. Run everything or a smoke test
+### 4.8 Run everything or a smoke test
 
 #### Make shortcut
 
@@ -516,7 +535,7 @@ make run-experiments-smoke
 
 The smoke target reuses the same pipeline with `configs/smoke.json`, smoke output directories, 2 SVM cross-validation splits, 16-image extraction batches, and no data-loader workers.
 
-### Useful Make shortcuts
+## 5. Useful Make shortcuts
 
 - `make vicreg-small` or `make vicreg-large`: train only one VICReg student size.
 - `make distillation-small` or `make distillation-large`: train only one MLP-distilled student size.
