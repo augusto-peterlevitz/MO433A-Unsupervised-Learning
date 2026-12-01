@@ -494,15 +494,23 @@ deviation across paired seeds.}
 
 \subsection{Unsupervised representation diagnostics}
 
+Table~\ref{tab:diagnostics} reports k-means clustering with $k=10$ on
+the L2-normalized held-out features from representative seed 42. Both
+distillation projectors improve NMI and ARI relative to VICReg for each
+student size. For the small student, MLP distillation increases NMI from
+0.638 to 0.671 and ARI from 0.563 to 0.608; linear distillation performs
+better still, reaching 0.697 NMI and 0.630 ARI. The small distilled
+representations remain below the teacher (0.725 NMI, 0.661 ARI).
 
-Here in this part of the experiment, for qualitative analyis using t-SNE projections, it was taken only one representative seed. Table~\ref{tab:diagnostics} shows k-means scores. The clustering using features from the distillation encoders (row C) have higher NMI and ARI than using the features from the students training with the VICREg approach (row B) for both student sizes. The larger MLP-distilled
-student is close to the teacher (row D) in these metrics; the small MLP-distilled
-student is slightly below it. The linear-projector ablation, row C (linear), gives still
-higher values for this one-seed diagnostic. Overall, the clustering diagnostics
-agree with the linear-probe result that both self-supervised approaches
-learn useful class structure, and that teacher supervision improves the
-student features on this dataset. Figures \ref{fig:tsne_small} and \ref{fig:tsne_large}
-illustrates the clustering with t-SNE projections for the small and large students, respectably.
+For the larger student, VICReg obtains 0.694 NMI and 0.625 ARI, while
+MLP distillation reaches 0.697 and 0.632. Linear distillation obtains
+the strongest clustering scores, 0.738 NMI and 0.671 ARI, exceeding the
+teacher (0.725 NMI, 0.661 ARI). The random initializations remain clearly
+lowest for both sizes. Overall, the clustering diagnostics agree with the
+probe results that VICReg and distillation learn useful class structure,
+and that distillation improves the unsupervised geometry relative to
+direct training. Figures~\ref{fig:tsne_small} and~\ref{fig:tsne_large}
+show the corresponding t-SNE projections for the small and larger students.
 
 \begin{table}[h]
 \centering
@@ -608,19 +616,29 @@ deviation across paired seeds.}
 \end{figure}
 \section{Discussion}
 
-The accuracy results favor distillation over direct VICReg for both
-students and all tested label fractions. The advantage is larger for the
-smaller model, and the model-size plot shows no crossover: direct VICReg
-does not overtake distillation for the larger student at any measured
-fraction. This conclusion is specific to the tested width range,
-EuroSAT, DINO ViT-S/16, VICReg, 100 epochs, and the selected
-augmentations. It does not establish a general crossover point as student
-size, data volume, schedule, or direct-training method changes.
+The linear-SVM results favor distillation over direct VICReg for both
+students and all tested label fractions. The C--B gaps are 3.15--3.21
+percentage points (pp) for the small student and 2.29--2.69 pp for the
+larger student, and are consistently several times their seed/subset
+standard deviations. The k-NN probe gives the same overall trend, except
+at 1\% labels for the larger student, where C and B tie within the
+student spread. Thus, the conclusion that distillation beats direct training
+is clear under the linear and RBF-SVM probes, while the largest model at
+the smallest label fraction gives an inconclusive k-NN result.
+The advantage is larger for the smaller model, and the model-size plot
+shows no crossover: direct VICReg does not overtake distillation for the
+larger student at any measured fraction. This conclusion is specific to the
+tested width range, EuroSAT, DINO ViT-S/16, VICReg, 100 epochs, and the
+selected augmentations. It does not establish a general crossover point as
+student size, data volume, schedule, or direct-training method changes.
 
 At 1\% labels, the small distilled student is comparable to the teacher
 and the larger distilled student exceeds it. At higher fractions, both
 students can match or exceed the teacher on linear evaluation. Compression
-therefore retains substantial probe quality on this benchmark. This
+therefore retains substantial probe quality on this benchmark. The larger
+student uses 18 times fewer parameters (1.182M versus 21.666M) and has
+about 5.4 times lower measured inference latency (1.73 ms versus
+9.28 ms); the small student uses 73 times fewer parameters.
 should not be interpreted as a universally superior representation: the
 dataset has only ten classes, the evaluation is a frozen-feature probe,
 and the larger distilled encoder has a higher feature dimension than the
@@ -629,13 +647,39 @@ Moreover, the result that the student exceeds its teacher is plausible
 because the probe metric and teacher representation need not be perfectly
 preserved by cosine feature matching.
 
+The training cost is not favorable enough to conclude that distillation
+is cheaper overall. The five direct VICReg runs used 2.27 GPU-hours,
+whereas distillation used 2.53 GPU-hours for student optimization and
+1.78 GPU-hours for teacher forwards, for 4.32 GPU-hours in total. A further
+336--998.4 GPU-hours are associated with the relevant published DINO
+pretraining runs in the literature, although the exact cost of this
+checkpoint cannot be confirmed. This historical cost should be amortized
+across deployments, and the comparison reported here primarily supports
+the accuracy benefit of the compact distilled representation rather than
+its lower total cost.
+
+The k-means diagnostics broadly agree with the supervised probes: C has
+higher NMI and ARI than B for both sizes, and the larger C representation
+is close to D. Agreement is not expected to be exact. k-means measures
+class structure in the embedding geometry without labels, whereas an SVM
+can compensate for a representation through its decision boundary. A
+different linear and clustering ordering therefore indicates that features
+can have similar probe accuracy while differing in global cluster
+organization, not that either evaluation is invalid.
+
 The comparison is not an isolated causal estimate of ``distillation
 alone.'' C changes both the source of supervision and the objective:
 VICReg's invariance/variance/covariance loss is replaced by cosine
 matching to DINO features. A stronger or longer direct objective might
 narrow the gap; a weaker direct objective might enlarge it. The
-projector ablation also shows that the mapping capacity has a modest
-label-fraction-dependent effect.
+projector ablation shows that mapping capacity has a modest
+label-fraction-dependent effect, and does not give a uniform advantage
+to either projector. Because the study uses only 100 epochs and small
+students, these results may also improve with more data or training. The
+undertraining, data-volume, and few-epoch caveat is therefore important:
+the present experiment cannot identify whether VICReg would catch up if
+B received a larger budget or a more data-hungry B baseline was made
+weaker, stronger, or longer.
 
 
 \section{Conclusion}
@@ -646,11 +690,27 @@ distillation improved linear-SVM accuracy over direct VICReg by roughly
 student receives the larger benefit, while the larger student does not
 overtake the distilled model in this tested range. The student encoders
 are much smaller and faster than the teacher at inference, and the
-unsupervised clustering diagnostics broadly support the probe results.
-The added teacher-forward cost is measurable, and the teacher's
-pretraining is very expensive relative to local student training, thus
-distillation is beneficial here when the goal is compact-model probe
-accuracy.
+unsupervised clustering diagnostics broadly support the probe results,
+although they measure cluster structure rather than supervised
+separability.
+
+For compression, the small distilled student matched DINO at 1--50\%
+labels and remained 0.46 pp below it at 100\% labels, while the larger
+student exceeded it at every fraction. It did so with 18 times fewer
+parameters and about 5.4 times
+lower measured latency. For the cost question, distillation required
+4.32 measured GPU-hours versus 2.27 GPU-hours for the direct runs;
+teacher forwards contribute 1.78 GPU-hours, and the published DINO
+pretraining cost remains a large, separately amortized expense. Therefore,
+distillation is justified here as an accuracy benefit for compact models,
+not established as lower total compute cost.
+
+The C--B advantage is larger than the measured seed/subset spread in the
+linear and RBF-SVM results. The k-NN result is similar, with a tie at
+1\% labels for the larger student. This result is not a general claim:
+it depends on EuroSAT, the 100-epoch DINO/VICReg pairing, and the tested
+student sizes and projector. It cannot identify a crossover with more
+data or epochs, or with a stronger direct-training method.
 
 \begin{thebibliography}{99}
 \small
