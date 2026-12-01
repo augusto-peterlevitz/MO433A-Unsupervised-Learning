@@ -26,7 +26,8 @@ SEEDS_LARGE := 42 43
         svm-gridsearch svm-gridsearch-rbf svm-gridsearch-linear \
         knn-probes svm-rbf-probes svm-linear-probes teacher-probes probes \
         plot-label-efficiency-svm-linear plot-label-efficiency-svm-rbf \
-        plot-label-efficiency-knn plot-distillation-gap plot-dataset-samples plots diagnostics encoder-costs compute-cost-table join-probe-costs final-results run-experiments \
+        plot-label-efficiency-knn plot-distillation-gap plot-distillation-gap-knn \
+        plot-distillation-gap-svm-rbf plot-dataset-samples plots diagnostics encoder-costs compute-cost-table join-probe-costs final-results run-experiments \
         run-experiments-smoke clean
 
 help:
@@ -59,7 +60,9 @@ help:
 	@echo "  join-probe-costs          Combine probe results with measured encoder costs"
 	@echo "  final-results             Aggregate probe summaries into final_results.csv"
 	@echo "  plot-label-efficiency-*   Plot linear-SVM, RBF-SVM, or KNN curves"
-	@echo "  plot-distillation-gap    Plot both projectors and write the ablation grid"
+	@echo "  plot-distillation-gap    Plot linear-SVM distillation gaps for both projectors"
+	@echo "  plot-distillation-gap-knn  Plot KNN distillation gaps"
+	@echo "  plot-distillation-gap-svm-rbf  Plot RBF-SVM distillation gaps"
 	@echo "  plot-dataset-samples     Plot five EuroSAT samples per class"
 	@echo "  plots                     Generate all experiment plots"
 	@echo "  run-experiments           Run the complete experiment pipeline (considering the subset generation is already done)"
@@ -259,10 +262,25 @@ plot-label-efficiency-knn:
 plot-distillation-gap:
 	$(PYTHON) -m evaluation.plot_distillation_gap \
 	  --input-dir $(OUTPUT_RUNS)/svm_evaluation \
+	  --probe linear \
 	  --projector-type all \
 	  --output-dir $(OUTPUT_RUNS)/destillation_gaps
 
-plots: plot-label-efficiency-svm-linear plot-label-efficiency-svm-rbf plot-label-efficiency-knn plot-distillation-gap
+plot-distillation-gap-knn:
+	$(PYTHON) -m evaluation.plot_distillation_gap \
+	  --input-dir $(OUTPUT_RUNS) \
+	  --probe knn \
+	  --projector-type all \
+	  --output-dir $(OUTPUT_RUNS)/destillation_gaps/knn
+
+plot-distillation-gap-svm-rbf:
+	$(PYTHON) -m evaluation.plot_distillation_gap \
+	  --input-dir $(OUTPUT_RUNS)/svm_evaluation \
+	  --probe rbf \
+	  --projector-type all \
+	  --output-dir $(OUTPUT_RUNS)/destillation_gaps/rbf_svm
+
+plots: plot-label-efficiency-svm-linear plot-label-efficiency-svm-rbf plot-label-efficiency-knn plot-distillation-gap plot-distillation-gap-knn plot-distillation-gap-svm-rbf
 	$(PYTHON) -m evaluation.plot_label_efficiency \
 	  --combined-mean-figure \
 	  --output-dir $(OUTPUT_RUNS)/label_efficiency

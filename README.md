@@ -160,24 +160,26 @@ measured GPU-hours, DINO teacher-forward GPU-hours for row C, and published
 teacher-pretraining references. A missing metadata file is reported explicitly
 instead of silently counted as zero.
 
-Run `make plot-distillation-gap` to compare row C against row B using paired
-linear-SVM results. It plots grouped bars for the C-minus-B accuracy difference
-in percentage points at each labeled-data fraction, with small and large
-students side by side. Bar color identifies the label fraction, hatching
-identifies student size, and error bars show one standard deviation over paired
-seed-level gaps (each seed's accuracy is averaged across its subset draws
-first). Separate legends identify label fractions and student sizes with
-parameter counts. It also prints whether
-the mean gap narrows or widens with student size and whether B overtakes C at
-any label fraction. The paired seed results and summary are saved under
-`outputs/runs/probes/destillation_gaps/` by default, or
-`outputs/runs/smoke/destillation_gaps/` for the smoke run. The Make target runs both
-the main MLP projector and the linear-projector ablation, saving separate
-paired CSVs, summaries, and plots for each. It also writes
-`distillation_gap_ablation_grid.csv` and the report-ready
-`distillation_gap_ablation_table.md`, with one small/large student grid per
-label fraction and a statement of whether switching from MLP to linear changes
-the gap in the same direction for both sizes.
+Run `make plot-distillation-gap`, `make plot-distillation-gap-knn`, or
+`make plot-distillation-gap-svm-rbf` to compare row C against row B using paired
+linear-SVM, KNN, or RBF-SVM results, respectively. Each target plots grouped
+bars for the C-minus-B accuracy difference in percentage points at each
+labeled-data fraction, with small and large students side by side. Bar color
+identifies the label fraction, hatching identifies student size, and error
+bars show one standard deviation over paired seed-level gaps (each seed's
+accuracy is averaged across its subset draws first). Each target runs both the
+main MLP projector and the linear-projector ablation, saving separate paired
+CSVs, summaries, and plots. Separate legends identify label fractions and
+student sizes with parameter counts; the script also reports how the mean gap
+changes with student size and whether B overtakes C. Each target writes its
+probe-specific `distillation_gap_ablation_grid.csv` and report-ready
+`distillation_gap_ablation_table.md`, describing how switching from MLP to
+linear changes the gap for each student size. Results are saved under
+`outputs/runs/probes/destillation_gaps/` for linear SVM,
+`outputs/runs/probes/destillation_gaps/knn/` for KNN, and
+`outputs/runs/probes/destillation_gaps/rbf_svm/` for RBF SVM (with the
+corresponding `smoke/` paths in the smoke run). Use `make plots` to generate
+all label-efficiency and distillation-gap plots.
 
 ## Final probe results table
 After `make join-probe-costs`, run `make final-results` to create

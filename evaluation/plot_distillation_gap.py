@@ -13,12 +13,31 @@ REQUIRED_COLUMNS = {
     "mean_accuracy",
     "num_parameters",
 }
+PROBE_CONFIG = {
+    "knn": {
+        "result_dir": "knn_evaluation",
+        "probe_name": "knn",
+        "label": "KNN",
+    },
+    "linear": {
+        "result_dir": "svm_evaluation",
+        "probe_name": "linear_svm",
+        "kernel": "linear",
+        "label": "linear-SVM",
+    },
+    "rbf": {
+        "result_dir": "svm_evaluation",
+        "probe_name": "rbf_svm",
+        "kernel": "rbf",
+        "label": "RBF-SVM",
+    },
+}
 
 
 def parse_args():
     parser = argparse.ArgumentParser(
         description=(
-            "Plot paired-seed linear-SVM accuracy gaps by label fraction and "
+            "Plot paired-seed probe accuracy gaps by label fraction and "
             "student size."
         )
     )
@@ -26,7 +45,13 @@ def parse_args():
         "--input-dir",
         type=Path,
         default=Path("outputs/runs/probes/svm_evaluation"),
-        help="Root containing per-seed SVM summary CSVs.",
+        help="Root containing per-seed probe summary CSVs.",
+    )
+    parser.add_argument(
+        "--probe",
+        choices=tuple(PROBE_CONFIG),
+        default="linear",
+        help="Probe to compare (KNN, linear SVM, or RBF SVM).",
     )
     parser.add_argument(
         "--projector-type",
@@ -51,13 +76,22 @@ def student_size_from_path(path):
     raise ValueError(f"Cannot determine student size from result path: {path}")
 
 
-def load_probe_results(input_dir, projector_type):
+def load_probe_results(input_dir, projector_type, probe):
+    probe_config = PROBE_CONFIG[probe]
     frames = {"vicreg": [], "distillation": []}
     for path in sorted(input_dir.rglob("summary.csv")):
         relative_parts = path.relative_to(input_dir).parts
         if "aggregate" in relative_parts:
             continue
-        if "linear" not in relative_parts:
+        if (
+            input_dir.name != probe_config["result_dir"]
+            and probe_config["result_dir"] not in relative_parts
+        ):
+            continue
+        if (
+            "kernel" in probe_config
+            and probe_config["kernel"] not in relative_parts
+        ):
             continue
         if "vicreg" in relative_parts:
             approach = "vicreg"
@@ -72,7 +106,7 @@ def load_probe_results(input_dir, projector_type):
         missing = REQUIRED_COLUMNS.difference(frame.columns)
         if missing:
             raise ValueError(f"{path} is missing columns: {sorted(missing)}")
-        frame = frame[frame["probe"] == "linear_svm"].copy()
+        frame = frame[frame["probe"] == probe_config["probe_name"]].copy()
         if frame.empty:
             continue
         seed_dirs = [
@@ -91,7 +125,7 @@ def load_probe_results(input_dir, projector_type):
     missing_approaches = [name for name, items in frames.items() if not items]
     if missing_approaches:
         raise FileNotFoundError(
-            f"No per-seed linear-SVM results found for "
+            f"No per-seed {probe_config['label']} results found for "
             f"{', '.join(missing_approaches)} under {input_dir}."
         )
     return {
@@ -248,11 +282,12 @@ def build_ablation_grid(projector_summaries):
     return pd.DataFrame(rows)
 
 
-def write_ablation_markdown(grid, output_path):
+def write_ablation_markdown(grid, output_path, probe):
+    probe_label = PROBE_CONFIG[probe]["label"]
     lines = [
-        "# C-versus-B projector ablation",
+        f"# C-versus-B {probe_label} projector ablation",
         "",
-        "Each cell reports mean C-minus-B linear-SVM accuracy gap ± 1 SD "
+        f"Each cell reports mean C-minus-B {probe_label} accuracy gap ± 1 SD "
         "across paired seeds, in percentage points. Positive values favor C; "
         "negative values favor B.",
         "",
@@ -365,7 +400,8 @@ def print_size_comparison(summary):
             )
 
 
-def plot_gaps(summary, output_path, projector_type):
+def plot_gaps(summary, output_path, projector_type, probe):
+    probe_label = PROBE_CONFIG[probe]["label"]
     student_sizes = ("small", "large")
     fractions = sorted(summary["fraction"].unique())
     if not fractions:
@@ -424,8 +460,10 @@ def plot_gaps(summary, output_path, projector_type):
     ax.set_xticks(list(x_positions))
     ax.set_xticklabels([f"{fraction:.0%}" for fraction in fractions])
     ax.set_xlabel("Labeled training fraction")
-    ax.set_ylabel("C − B linear-SVM accuracy (percentage points)")
-    ax.set_title(f"C − B gap by label fraction ({projector_type} projector)")
+    ax.set_ylabel(f"C − B {probe_label} accuracy (percentage points)")
+    ax.set_title(
+        f"C − B {probe_label} gap by label fraction ({projector_type} projector)"
+    )
     ax.grid(axis="y", linestyle="--", alpha=0.4)
     ax.set_axisbelow(True)
 
@@ -470,7 +508,7 @@ def plot_gaps(summary, output_path, projector_type):
 def main():
     args = parse_args()
     if not args.input_dir.is_dir():
-        raise FileNotFoundError(f"SVM result directory not found: {args.input_dir}")
+        raise FileNotFoundError(f"Probe result directory not found: {args.input_dir}")
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     projector_types = (
@@ -480,7 +518,7 @@ def main():
     )
     projector_summaries = {}
     for projector_type in projector_types:
-        results = load_probe_results(args.input_dir, projector_type)
+        results = load_probe_results(args.input_dir, projector_type, args.probe)
         paired, summary = prepare_paired_gaps(results)
         projector_summaries[projector_type] = summary
 
@@ -493,7 +531,7 @@ def main():
         figure_path = args.output_dir / f"distillation_gap_{projector_type}.png"
         paired.to_csv(paired_path, index=False)
         summary.to_csv(summary_path, index=False)
-        plot_gaps(summary, figure_path, projector_type)
+        plot_gaps(summary, figure_path, projector_type, args.probe)
         print_size_comparison(summary)
 
         print(f"Paired results saved to {paired_path}")
@@ -505,7 +543,7 @@ def main():
         csv_path = args.output_dir / "distillation_gap_ablation_grid.csv"
         markdown_path = args.output_dir / "distillation_gap_ablation_table.md"
         grid.to_csv(csv_path, index=False)
-        write_ablation_markdown(grid, markdown_path)
+        write_ablation_markdown(grid, markdown_path, args.probe)
         print(f"Ablation grid saved to {csv_path}")
         print(f"Report-ready ablation table saved to {markdown_path}")
         for row in grid.to_dict("records"):
