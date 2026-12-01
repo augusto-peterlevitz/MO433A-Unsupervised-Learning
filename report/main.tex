@@ -452,6 +452,25 @@ the teacher is a single fixed checkpoint. The horizontal axis is logarithmic.}
 \label{fig:label-efficiency}
 \end{figure}
 
+Figure~\ref{fig:gap-mlp} shows the paired C--B accuracy gaps for the main
+MLP projector across all three probes. The gap is positive for both student
+sizes in nearly every setting; the exception is the large student with
+k-NN at 1\% labels, where the mean gap is effectively zero. For k-NN, the
+gap grows between 1\% and 10\% labels and then largely plateaus. The
+linear-SVM gap is comparatively stable, while the RBF-SVM gap narrows as
+more labels are used. Across the probes, the small student generally has
+the larger distillation advantage.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/distillation_gap_all_probes_mlp.png}
+\caption{Paired distillation accuracy gap (C--B, percentage points) for the
+MLP projector across k-NN, linear-SVM, and RBF-SVM probes. Blue and orange
+lines denote small and large students; error bars show one standard
+deviation across paired seeds.}
+\label{fig:gap-mlp}
+\end{figure}
+
 % \subsection{Training compute and amortization}
 
 % The measured aggregate main-run compute is 2.27 GPU-hours for direct
@@ -536,8 +555,9 @@ is effectively zero ($-0.01$ pp). At 1\%, the linear projector increases
 the gap over the MLP for both student sizes under all three probes. At
 10--100\%, the projector effect depends on probe and fraction, so these
 results do not identify a universally better projector. The RBF-SVM gaps
-generally narrow as more labels are available; Figure~\ref{fig:gap} shows
-the paired gap trends and seed-level variation.
+generally narrow as more labels are available; Figure~\ref{fig:gap-linear}
+shows the paired gap trends and seed-level variation for the linear
+projector.
 
 \begin{table}[H]
 \centering
@@ -579,135 +599,12 @@ standard deviations are across paired-seed gaps.
 
 \begin{figure}[H]
 \centering
-\begin{subfigure}[t]{0.32\linewidth}
-  \centering
-  \begin{tikzpicture}
-  \begin{axis}[
-    width=\linewidth,
-    height=5.3cm,
-    xmode=log,
-    log basis x=10,
-    xmin=0.8, xmax=125,
-    ymin=-0.7, ymax=5.2,
-    xtick={1,10,50,100},
-    xticklabels={1,10,50,100},
-    xlabel={Training data (\%)},
-    ylabel={C--B gap (pp)},
-    title={k-NN},
-    tick label style={font=\tiny},
-    label style={font=\scriptsize},
-    title style={font=\small},
-    grid=both,
-    legend style={draw=none},
-    error bars/y dir=both,
-    error bars/y explicit,
-  ]
-  \addplot+[blue,mark=o] coordinates {
-    (1,1.42) +- (0,0.69) (10,2.89) +- (0,0.28)
-    (50,3.16) +- (0,0.41) (100,3.06) +- (0,0.33)
-  };
-  \addplot+[blue,dashed,mark=square*] coordinates {
-    (1,2.91) +- (0,0.98) (10,3.38) +- (0,0.35)
-    (50,3.54) +- (0,0.53) (100,3.25) +- (0,0.49)
-  };
-  \addplot+[red,mark=triangle*] coordinates {
-    (1,-0.01) +- (0,0.28) (10,2.05) +- (0,0.09)
-    (50,2.43) +- (0,0.20) (100,2.38) +- (0,0.41)
-  };
-  \addplot+[red,dashed,mark=diamond*] coordinates {
-    (1,0.54) +- (0,0.24) (10,2.40) +- (0,0.06)
-    (50,2.71) +- (0,0.26) (100,2.72) +- (0,0.31)
-  };
-  \end{axis}
-  \end{tikzpicture}
-\end{subfigure}
-\hfill
-\begin{subfigure}[t]{0.32\linewidth}
-  \centering
-  \begin{tikzpicture}
-  \begin{axis}[
-    width=\linewidth,
-    height=5.3cm,
-    xmode=log,
-    log basis x=10,
-    xmin=0.8, xmax=125,
-    ymin=-0.7, ymax=5.2,
-    xtick={1,10,50,100},
-    xticklabels={1,10,50,100},
-    xlabel={Training data (\%)},
-    title={Linear-SVM},
-    tick label style={font=\tiny},
-    label style={font=\scriptsize},
-    title style={font=\small},
-    grid=both,
-    error bars/y dir=both,
-    error bars/y explicit,
-  ]
-  \addplot+[blue,mark=o] coordinates {
-    (1,3.21) +- (0,0.23) (10,3.17) +- (0,0.46)
-    (50,3.19) +- (0,0.16) (100,3.15) +- (0,0.05)
-  };
-  \addplot+[blue,dashed,mark=square*] coordinates {
-    (1,4.10) +- (0,0.56) (10,2.98) +- (0,0.15)
-    (50,3.06) +- (0,0.43) (100,2.84) +- (0,0.56)
-  };
-  \addplot+[red,mark=triangle*] coordinates {
-    (1,2.69) +- (0,0.48) (10,2.34) +- (0,0.05)
-    (50,2.29) +- (0,0.39) (100,2.41) +- (0,0.65)
-  };
-  \addplot+[red,dashed,mark=diamond*] coordinates {
-    (1,3.45) +- (0,0.12) (10,2.23) +- (0,0.03)
-    (50,2.21) +- (0,0.33) (100,2.26) +- (0,0.89)
-  };
-  \end{axis}
-  \end{tikzpicture}
-\end{subfigure}
-\hfill
-\begin{subfigure}[t]{0.32\linewidth}
-  \centering
-  \begin{tikzpicture}
-  \begin{axis}[
-    width=\linewidth,
-    height=5.3cm,
-    xmode=log,
-    log basis x=10,
-    xmin=0.8, xmax=125,
-    ymin=-0.7, ymax=5.2,
-    xtick={1,10,50,100},
-    xticklabels={1,10,50,100},
-    xlabel={Training data (\%)},
-    title={RBF-SVM},
-    tick label style={font=\tiny},
-    label style={font=\scriptsize},
-    title style={font=\small},
-    grid=both,
-    error bars/y dir=both,
-    error bars/y explicit,
-  ]
-  \addplot+[blue,mark=o] coordinates {
-    (1,3.90) +- (0,0.69) (10,3.30) +- (0,0.13)
-    (50,3.07) +- (0,0.27) (100,2.91) +- (0,0.15)
-  };
-  \addplot+[blue,dashed,mark=square*] coordinates {
-    (1,4.35) +- (0,0.89) (10,3.10) +- (0,0.37)
-    (50,2.76) +- (0,0.28) (100,2.52) +- (0,0.51)
-  };
-  \addplot+[red,mark=triangle*] coordinates {
-    (1,3.23) +- (0,0.18) (10,2.94) +- (0,0.29)
-    (50,2.69) +- (0,0.12) (100,2.06) +- (0,0.00)
-  };
-  \addplot+[red,dashed,mark=diamond*] coordinates {
-    (1,3.41) +- (0,0.24) (10,2.59) +- (0,0.34)
-    (50,2.38) +- (0,0.08) (100,1.81) +- (0,0.08)
-  };
-  \end{axis}
-  \end{tikzpicture}
-\end{subfigure}
-\caption{Paired distillation gap (C--B) by labeled-data fraction for each
-probe. Blue denotes the small student and red the large student; solid
-lines are MLP projectors and dashed lines are linear projectors. Error bars
-show one standard deviation across paired seeds.}
-\label{fig:gap}
+\includegraphics[width=\linewidth]{figures/distillation_gap_all_probes_linear.png}
+\caption{Paired distillation accuracy gap (C--B, percentage points) for the
+linear projector across k-NN, linear-SVM, and RBF-SVM probes. Blue and orange
+lines denote small and large students; error bars show one standard
+deviation across paired seeds.}
+\label{fig:gap-linear}
 \end{figure}
 \section{Discussion}
 
