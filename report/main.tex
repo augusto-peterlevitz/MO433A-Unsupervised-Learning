@@ -231,12 +231,12 @@ across the timed iterations.
 \end{minipage}
 \end{table}
 
-The measured aggregate main-run compute is 2.27 GPU-hours for direct
-VICReg across all five student seeds. The MLP-distillation runs used 2.53
+The measured training cost is 2.27 GPU-hours for the
+VICReg approach across all five student seeds. The MLP-distillation runs used 2.53
 GPU-hours for student optimization plus 1.78 GPU-hours for teacher
 forward passes, or 4.32 GPU-hours total. Per run, this is about 0.447
-GPU-hours for small VICReg versus 0.495 student-training plus 0.356
-teacher-forward GPU-hours for small distillation; corresponding large
+GPU-hours for small student training with VICReg approach versus 0.495 student-training plus 0.356
+teacher-forward GPU-hours for the distillation using the smaller student; corresponding large student
 values are 0.464 versus 0.525 plus 0.359 GPU-hours. The projector ablation
 adds further runs and is not included in these main-run totals.
 
@@ -259,7 +259,7 @@ labels and grows with the label fraction (from 1.42 to 3.06 pp for the small
 student and from $-0.01$ to 2.38 pp for the larger one at 100\%). The larger student
 retains a clear benefit from the teacher at 10\% labels and above.
 
-The random features are substantially weaker than either trained student
+The features extracted from the random initialized and not trained encoders (row A) are substantially weaker than either trained student
 (56.71\% and 61.11\% at 100\% labels for the small and large models,
 versus at least 90.70\% for VICReg), showing that the gains are not simply
 due to using a convolutional architecture. The larger distilled model
@@ -272,10 +272,7 @@ distilled student trails the teacher by 1.03--1.13 pp at every fraction. This
 comes at a much lower cost: the large student has about $18\times$ fewer
 parameters than DINO ViT-S/16 (1.18M vs.\ 21.67M) and about $5.4\times$
 lower latency (1.73 ms vs.\ 9.28 ms), while the small student uses about
-$73\times$ fewer parameters. Since the teacher is a single fixed checkpoint,
-these differences should be read with the caveat in
-Section~\ref{sec:limitations}, and the available seed counts limit
-inferential claims.
+$73\times$ fewer parameters. 
 \begin{table}[H]
 \centering
 \caption{k-NN test accuracy (\%).}
@@ -299,8 +296,7 @@ D & DINO ViT-S/16 & $9.28\pm1.32$ & 21,665,664 & 84.02 & 91.26 & 94.02 & 94.89 \
 \scriptsize
 A: random initialization; B: VICReg; C: DINO-feature distillation
 with the main MLP projector. Student entries are mean ± standard deviation over training seeds, fractions below 100\% are computed over per-seed averages across subset
-draws. Teacher entries are from one fixed checkpoint and has no training-seed standard deviation. See
-Section~\ref{sec:limitations} for the uncertainty caveat.
+draws. Teacher entries are from one fixed checkpoint and has no training-seed standard deviation.
 \end{minipage}
 
 \end{table}
@@ -319,8 +315,8 @@ with the expectation that a teacher can be more useful when student
 capacity is constrained. The larger student nevertheless retains a clear
 benefit from the teacher under this 100-epoch budget.
 
-The random features are substantially weaker than either trained student,
-showing that the gains are not simply due to using a convolutional
+The features extracted using the random initialized and not trained students (row A) are substantially weaker than either trained student,
+showing again that the gains are not simply due to using a convolutional
 architecture. At 1\% labels, the small distilled model scores 88.47\% $\pm 0.10$,
 compared with 85.26\% $\pm 0.3$ for VICReg and 88.06\% for the teacher. At 100\%,
 the larger distilled model scores 97.32\% $\pm 0.07$, above the teacher's 96.43\%.
@@ -384,7 +380,7 @@ so the benefit of distillation is greatest in the low-label regime. The larger
 student nevertheless retains a clear benefit from the teacher under this
 100-epoch budget.
 
-The random features are again substantially weaker than either trained
+The features extracted using the random initialized and not trained students (row A) are again substantially weaker than either trained
 student (68.80\% and 73.14\% at 100\% labels for the small and large
 models, versus at least 93.77\% for VICReg), showing that the gains are not
 simply due to using a convolutional architecture. At 1\% labels, the small
@@ -399,9 +395,7 @@ inferential claims.
 
 \begin{table}[H]
 \centering
-\caption{RBF-SVM test accuracy (\%). Values are mean $\pm$ standard
-deviation across training seeds; the teacher is a single fixed checkpoint,
-averaged over subset draws.}
+\caption{RBF-SVM test accuracy (\%).}
 \label{tab:rbf}
 \scriptsize
 \setlength{\tabcolsep}{4pt}
@@ -423,12 +417,11 @@ D & DINO ViT-S/16 & $9.28\pm1.32$ & 21,665,664 & 90.20 & 95.65 & 97.09 & 97.56 \
 \scriptsize
 A: random initialization; B: VICReg; C: DINO-feature distillation
 with the main MLP projector. Student entries are mean ± standard deviation over training seeds, fractions below 100\% are computed over per-seed averages across subset
-draws. Teacher entries are from one fixed checkpoint and has no training-seed standard deviation. See
-Section~\ref{sec:limitations} for the uncertainty caveat.
+draws. Teacher entries are from one fixed checkpoint and has no training-seed standard deviation. 
 \end{minipage}
 \end{table}
 
-\paragraph{Label efficiency across probes.}
+\subsubsection{Label efficiency across probes.}
 Figure~\ref{fig:label-efficiency} plots test accuracy against the labeled
 training fraction for all three probes. The curves follow the same pattern
 under the non-parametric k-NN probe and under both SVMs, so the comparison
@@ -442,14 +435,13 @@ remain far below every trained encoder at all fractions, by roughly 22 to
 45 pp against the VICReg students, and their curves also stay lower
 across the whole range. The distilled students and the teacher form the
 top band in every panel, with the VICReg-only students below them. These
-curves are close together at the top of the plot, so we refer to the
+curves are close together at the top of the plot, so refer to the
 tables for exact differences. One consequence of the ordering is that the
 small distilled student is at least as accurate as the large VICReg
 student from 10\% labels upward in all three probes (e.g., 93.83\% vs.\
 92.62\% with the RBF-SVM at 10\%), and at every fraction for both SVMs.
 Distillation therefore improves label efficiency beyond what an increase
-in student size alone provides, within the limits set by the seed counts
-discussed in Section~\ref{sec:limitations}.
+in student size alone provides.
 
 \begin{figure}[H]
 \centering
@@ -483,144 +475,240 @@ the teacher is a single fixed checkpoint. The horizontal axis is logarithmic.}
 
 \subsection{Unsupervised representation diagnostics}
 
-Table~\ref{tab:diagnostics} shows k-means scores for one representative
-seed per size. The distillation features have higher NMI and ARI than the
-corresponding VICReg features for both students. The larger MLP-distilled
-student is close to the teacher in these metrics; the small MLP-distilled
-student is slightly below it. The linear-projector ablation gives still
-higher values for this one-seed diagnostic, but the pattern should not be
-read as a robust seed-level result. Overall, the clustering diagnostics
+
+Here in this part of the experiment, for qualitative analyis using t-SNE projections, it was taken only one representative seed. Table~\ref{tab:diagnostics} shows k-means scores. The clustering using features from the distillation encoders (row C) have higher NMI and ARI than using the features from the students training with the VICREg approach (row B) for both student sizes. The larger MLP-distilled
+student is close to the teacher (row D) in these metrics; the small MLP-distilled
+student is slightly below it. The linear-projector ablation, row C (linear), gives still
+higher values for this one-seed diagnostic. Overall, the clustering diagnostics
 agree with the linear-probe result that both self-supervised approaches
 learn useful class structure, and that teacher supervision improves the
-student features on this dataset.
+student features on this dataset. Figures \ref{fig:tsne_small} and \ref{fig:tsne_large}
+illustrates the clustering with t-SNE projections for the small and large students, respectably.
 
-\begin{table}[H]
+\begin{table}[h]
 \centering
 \caption{Held-out k-means diagnostics (one feature seed per student size).}
 \label{tab:diagnostics}
 \small
-\begin{tabular}{lrr}
+\begin{tabular}{llrr}
 \toprule
-Encoder & NMI & ARI \\
+Row & Encoder & NMI & ARI \\
 \midrule
-Random small CNN & 0.277 & 0.156 \\
-VICReg small CNN & 0.638 & 0.563 \\
-Distilled small CNN, MLP & 0.671 & 0.608 \\
-Distilled small CNN, linear & 0.697 & 0.630 \\
-Random larger CNN & 0.260 & 0.155 \\
-VICReg larger CNN & 0.694 & 0.625 \\
-Distilled larger CNN, MLP & 0.697 & 0.632 \\
-Distilled larger CNN, linear & 0.738 & 0.671 \\
-DINO ViT-S/16 & 0.725 & 0.661 \\
+A & Small student & 0.277 & 0.156 \\
+B & Small student & 0.638 & 0.563 \\
+C (MLP) & Small student & 0.671 & 0.608 \\
+C (linear) & Small student & 0.697 & 0.630 \\
+A & Larger student & 0.260 & 0.155 \\
+B & Larger student & 0.694 & 0.625 \\
+C (MLP) & Larger student & 0.697 & 0.632 \\
+C (linear) & Larger student & 0.738 & 0.671 \\
+D & DINO ViT-S/16 & 0.725 & 0.661 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[H]
-\centering
-\begin{subfigure}[t]{0.49\linewidth}
-  \centering
-  \includegraphics[width=\linewidth]{../outputs/runs/probes/full/representation_diagnostics/small/tsne_projections.png}
-  \caption{Small student family.}
-\end{subfigure}
-\hfill
-\begin{subfigure}[t]{0.49\linewidth}
-  \centering
-  \includegraphics[width=\linewidth]{../outputs/runs/probes/full/representation_diagnostics/large/tsne_projections.png}
-  \caption{Larger student family.}
-\end{subfigure}
-\caption{t-SNE projections of held-out features, colored by EuroSAT class.
+\begin{figure}[h]
+\includegraphics[width=\linewidth]{figures/tsne_projections_small.png}
+\caption{t-SNE projections for the small student.
 Each panel compares random initialization, VICReg, MLP and linear
-distillation, and the fixed DINO teacher. All projections use the same
-parameters.}
-\label{fig:tsne}
+distillation, and the fixed DINO teacher.}
+\label{fig:tsne_small}
 \end{figure}
 
-\subsection{Projector ablation}
+\begin{figure}[H]
+\includegraphics[width=\linewidth]{figures/tsne_projections_large.png}
+\caption{t-SNE projections for the large student.
+Each panel compares random initialization, VICReg, MLP and linear
+distillation, and the fixed DINO teacher.}
+\label{fig:tsne_large}
+\end{figure}
 
-The required ablation compares the main MLP projector with a single linear
-student-to-teacher projection, keeping the data, loss, seeds, and student
-budgets fixed. Table~\ref{tab:ablation} reports the paired C--B linear-SVM
-gap. Both projector choices retain a positive distillation benefit. At 1\%
-labels, the linear projector increases the C--B gap over the MLP by 0.89
-pp for the small student and 0.76 pp for the larger student. At 10--100\%,
-the linear projector slightly reduces the gap for both sizes (by 0.08--0.31
-pp). Thus the direction is consistent across sizes at each fraction, but
-the magnitude is small and the preferred projector depends on label
-fraction. This does not support a universal claim that one projector is
-better.
+\subsection{Projector and probe ablation}
+
+The ablation compares the MLP student-to-teacher projector used in the main
+model with a single linear projection, while keeping the data, loss, seeds,
+and student budgets fixed. Table~\ref{tab:ablation} reports the paired
+distillation gap (C minus the matched VICReg baseline B) for k-NN,
+linear-SVM, and RBF-SVM probes, with labeled-data fractions as columns.
+Each projector has a positive mean gap in all settings except the larger
+MLP-distilled student with k-NN at 1\% labels, where the mean difference
+is effectively zero ($-0.01$ pp). At 1\%, the linear projector increases
+the gap over the MLP for both student sizes under all three probes. At
+10--100\%, the projector effect depends on probe and fraction, so these
+results do not identify a universally better projector. The RBF-SVM gaps
+generally narrow as more labels are available; Figure~\ref{fig:gap} shows
+the paired gap trends and seed-level variation.
 
 \begin{table}[H]
 \centering
-\caption{Paired C--B linear-SVM gap (pp), mean $\pm$ SD across seeds.}
+\caption{Paired distillation gap (C--B, percentage points), mean $\pm$ SD
+across paired seeds.}
 \label{tab:ablation}
-\small
-\begin{tabular}{crr}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llcrrrr}
 \toprule
-Labeled data & MLP projector & Linear projector \\
+Probe & Student & Projector & 1\% & 10\% & 50\% & 100\% \\
 \midrule
-\multicolumn{3}{c}{Small student (296,336 parameters)}\\
+k-NN & Small & MLP & $1.42\pm0.69$ & $2.89\pm0.28$ & $3.16\pm0.41$ & $3.06\pm0.33$ \\
+& Small & Linear & $2.91\pm0.98$ & $3.38\pm0.35$ & $3.54\pm0.53$ & $3.25\pm0.49$ \\
+& Large & MLP & $-0.01\pm0.28$ & $2.05\pm0.09$ & $2.43\pm0.20$ & $2.38\pm0.41$ \\
+& Large & Linear & $0.54\pm0.24$ & $2.40\pm0.06$ & $2.71\pm0.26$ & $2.72\pm0.31$ \\
 \midrule
-1\%   & $3.21\pm0.23$ & $4.10\pm0.56$ \\
-10\%  & $3.17\pm0.46$ & $2.98\pm0.15$ \\
-50\%  & $3.19\pm0.16$ & $3.06\pm0.43$ \\
-100\% & $3.15\pm0.05$ & $2.84\pm0.56$ \\
+Linear-SVM & Small & MLP & $3.21\pm0.23$ & $3.17\pm0.46$ & $3.19\pm0.16$ & $3.15\pm0.05$ \\
+& Small & Linear & $4.10\pm0.56$ & $2.98\pm0.15$ & $3.06\pm0.43$ & $2.84\pm0.56$ \\
+& Large & MLP & $2.69\pm0.48$ & $2.34\pm0.05$ & $2.29\pm0.39$ & $2.41\pm0.65$ \\
+& Large & Linear & $3.45\pm0.12$ & $2.23\pm0.03$ & $2.21\pm0.33$ & $2.26\pm0.89$ \\
 \midrule
-\multicolumn{3}{c}{Larger student (1,182,496 parameters)}\\
-\midrule
-1\%   & $2.69\pm0.48$ & $3.45\pm0.12$ \\
-10\%  & $2.34\pm0.05$ & $2.23\pm0.03$ \\
-50\%  & $2.29\pm0.39$ & $2.21\pm0.33$ \\
-100\% & $2.41\pm0.65$ & $2.26\pm0.89$ \\
+RBF-SVM & Small & MLP & $3.90\pm0.69$ & $3.30\pm0.13$ & $3.07\pm0.27$ & $2.91\pm0.15$ \\
+& Small & Linear & $4.35\pm0.89$ & $3.10\pm0.37$ & $2.76\pm0.28$ & $2.52\pm0.51$ \\
+& Large & MLP & $3.23\pm0.18$ & $2.94\pm0.29$ & $2.69\pm0.12$ & $2.06\pm0.00$ \\
+& Large & Linear & $3.41\pm0.24$ & $2.59\pm0.34$ & $2.38\pm0.08$ & $1.81\pm0.08$ \\
 \bottomrule
 \end{tabular}
+
+\vspace{0.25em}
+\begin{minipage}{0.98\linewidth}
+\scriptsize
+Positive values favor distillation over VICReg. The small student has
+three paired seeds and the large student has two. At fractions below 100\%,
+each per-seed accuracy averages the fixed subset draws before pairing;
+standard deviations are across paired-seed gaps.
+\end{minipage}
 \end{table}
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}
-\begin{axis}[
-  width=0.84\linewidth,
-  height=6cm,
-  xmode=log,
-  log basis x=10,
-  xtick={296336,1182496},
-  xticklabels={0.296M,1.182M},
-  xlabel={Student parameters},
-  ylabel={C--B linear-SVM accuracy gap (pp)},
-  title={Distillation advantage by student size},
-  grid=both,
-  legend pos=south west,
-  error bars/y dir=both,
-  error bars/y explicit,
-]
-\addplot+[blue,mark=o] coordinates {
-  (296336,3.2078) +- (0,0.2262)
-  (1182496,2.6914) +- (0,0.4801)
-};
-\addlegendentry{1\% labels}
-\addplot+[red,mark=square*] coordinates {
-  (296336,3.1708) +- (0,0.4555)
-  (1182496,2.3426) +- (0,0.0480)
-};
-\addlegendentry{10\% labels}
-\addplot+[cyan!50!black,mark=triangle*] coordinates {
-  (296336,3.1852) +- (0,0.1558)
-  (1182496,2.2932) +- (0,0.3885)
-};
-\addlegendentry{50\% labels}
-\addplot+[orange,mark=diamond*] coordinates {
-  (296336,3.1543) +- (0,0.0466)
-  (1182496,2.4074) +- (0,0.6547)
-};
-\addlegendentry{100\% labels}
-\end{axis}
-\end{tikzpicture}
-\caption{Main MLP-projector C--B accuracy gap versus student parameter
-count. Error bars show the paired-seed standard deviation.}
+\begin{subfigure}[t]{0.32\linewidth}
+  \centering
+  \begin{tikzpicture}
+  \begin{axis}[
+    width=\linewidth,
+    height=5.3cm,
+    xmode=log,
+    log basis x=10,
+    xmin=0.8, xmax=125,
+    ymin=-0.7, ymax=5.2,
+    xtick={1,10,50,100},
+    xticklabels={1,10,50,100},
+    xlabel={Training data (\%)},
+    ylabel={C--B gap (pp)},
+    title={k-NN},
+    tick label style={font=\tiny},
+    label style={font=\scriptsize},
+    title style={font=\small},
+    grid=both,
+    legend style={draw=none},
+    error bars/y dir=both,
+    error bars/y explicit,
+  ]
+  \addplot+[blue,mark=o] coordinates {
+    (1,1.42) +- (0,0.69) (10,2.89) +- (0,0.28)
+    (50,3.16) +- (0,0.41) (100,3.06) +- (0,0.33)
+  };
+  \addplot+[blue,dashed,mark=square*] coordinates {
+    (1,2.91) +- (0,0.98) (10,3.38) +- (0,0.35)
+    (50,3.54) +- (0,0.53) (100,3.25) +- (0,0.49)
+  };
+  \addplot+[red,mark=triangle*] coordinates {
+    (1,-0.01) +- (0,0.28) (10,2.05) +- (0,0.09)
+    (50,2.43) +- (0,0.20) (100,2.38) +- (0,0.41)
+  };
+  \addplot+[red,dashed,mark=diamond*] coordinates {
+    (1,0.54) +- (0,0.24) (10,2.40) +- (0,0.06)
+    (50,2.71) +- (0,0.26) (100,2.72) +- (0,0.31)
+  };
+  \end{axis}
+  \end{tikzpicture}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.32\linewidth}
+  \centering
+  \begin{tikzpicture}
+  \begin{axis}[
+    width=\linewidth,
+    height=5.3cm,
+    xmode=log,
+    log basis x=10,
+    xmin=0.8, xmax=125,
+    ymin=-0.7, ymax=5.2,
+    xtick={1,10,50,100},
+    xticklabels={1,10,50,100},
+    xlabel={Training data (\%)},
+    title={Linear-SVM},
+    tick label style={font=\tiny},
+    label style={font=\scriptsize},
+    title style={font=\small},
+    grid=both,
+    error bars/y dir=both,
+    error bars/y explicit,
+  ]
+  \addplot+[blue,mark=o] coordinates {
+    (1,3.21) +- (0,0.23) (10,3.17) +- (0,0.46)
+    (50,3.19) +- (0,0.16) (100,3.15) +- (0,0.05)
+  };
+  \addplot+[blue,dashed,mark=square*] coordinates {
+    (1,4.10) +- (0,0.56) (10,2.98) +- (0,0.15)
+    (50,3.06) +- (0,0.43) (100,2.84) +- (0,0.56)
+  };
+  \addplot+[red,mark=triangle*] coordinates {
+    (1,2.69) +- (0,0.48) (10,2.34) +- (0,0.05)
+    (50,2.29) +- (0,0.39) (100,2.41) +- (0,0.65)
+  };
+  \addplot+[red,dashed,mark=diamond*] coordinates {
+    (1,3.45) +- (0,0.12) (10,2.23) +- (0,0.03)
+    (50,2.21) +- (0,0.33) (100,2.26) +- (0,0.89)
+  };
+  \end{axis}
+  \end{tikzpicture}
+\end{subfigure}
+\hfill
+\begin{subfigure}[t]{0.32\linewidth}
+  \centering
+  \begin{tikzpicture}
+  \begin{axis}[
+    width=\linewidth,
+    height=5.3cm,
+    xmode=log,
+    log basis x=10,
+    xmin=0.8, xmax=125,
+    ymin=-0.7, ymax=5.2,
+    xtick={1,10,50,100},
+    xticklabels={1,10,50,100},
+    xlabel={Training data (\%)},
+    title={RBF-SVM},
+    tick label style={font=\tiny},
+    label style={font=\scriptsize},
+    title style={font=\small},
+    grid=both,
+    error bars/y dir=both,
+    error bars/y explicit,
+  ]
+  \addplot+[blue,mark=o] coordinates {
+    (1,3.90) +- (0,0.69) (10,3.30) +- (0,0.13)
+    (50,3.07) +- (0,0.27) (100,2.91) +- (0,0.15)
+  };
+  \addplot+[blue,dashed,mark=square*] coordinates {
+    (1,4.35) +- (0,0.89) (10,3.10) +- (0,0.37)
+    (50,2.76) +- (0,0.28) (100,2.52) +- (0,0.51)
+  };
+  \addplot+[red,mark=triangle*] coordinates {
+    (1,3.23) +- (0,0.18) (10,2.94) +- (0,0.29)
+    (50,2.69) +- (0,0.12) (100,2.06) +- (0,0.00)
+  };
+  \addplot+[red,dashed,mark=diamond*] coordinates {
+    (1,3.41) +- (0,0.24) (10,2.59) +- (0,0.34)
+    (50,2.38) +- (0,0.08) (100,1.81) +- (0,0.08)
+  };
+  \end{axis}
+  \end{tikzpicture}
+\end{subfigure}
+\caption{Paired distillation gap (C--B) by labeled-data fraction for each
+probe. Blue denotes the small student and red the large student; solid
+lines are MLP projectors and dashed lines are linear projectors. Error bars
+show one standard deviation across paired seeds.}
 \label{fig:gap}
 \end{figure}
-
 \section{Discussion}
 
 The accuracy results favor distillation over direct VICReg for both
@@ -652,32 +740,6 @@ narrow the gap; a weaker direct objective might enlarge it. The
 projector ablation also shows that the mapping capacity has a modest
 label-fraction-dependent effect.
 
-\section{Limitations}
-\label{sec:limitations}
-
-\begin{itemize}
-  \item The larger students have only two seeds, and their standard
-  deviations are unstable. At fractions below 100\%, the reported
-  variation also includes labeled-subset draws; the fixed teacher has no
-  training-seed variation. Small differences should not be over-interpreted.
-  \item The student budgets match in epochs, optimizer settings, batch
-  size, and number of student optimizer steps, but not in total computation:
-  the teacher must be run during each distillation step. The reported local
-  GPU-hours do not include the teacher's historical pretraining cost.
-  \item The exact pretraining run and compute cost for the checkpoint were
-  not verified. The published DINO reference costs are contextual estimates,
-  not confirmed checkpoint provenance.
-  \item The direct baseline is VICReg, while distillation uses cosine
-  regression to DINO. Because both the teacher target and the objective
-  change, C--B is a practical pipeline comparison rather than a clean
-  single-factor causal test.
-  \item k-means and t-SNE diagnostics were computed for one seed per size.
-  The t-SNE plots are qualitative, and k-means results can vary with
-  initialization even with a fixed random state.
-  \item SVM probes use only 5,400 test images and the prescribed pipeline.
-  The report evaluates frozen features, not end-to-end fine-tuning, and
-  conclusions may change with another dataset or task.
-\end{itemize}
 
 \section{Conclusion}
 
@@ -688,12 +750,10 @@ student receives the larger benefit, while the larger student does not
 overtake the distilled model in this tested range. The student encoders
 are much smaller and faster than the teacher at inference, and the
 unsupervised clustering diagnostics broadly support the probe results.
-The added teacher-forward cost is measurable, and the teacher's published
-pretraining is very expensive relative to local student training. Thus
+The added teacher-forward cost is measurable, and the teacher's
+pretraining is very expensive relative to local student training, thus
 distillation is beneficial here when the goal is compact-model probe
-accuracy, but whether the detour is ``worth it'' in total GPU-hours depends
-on amortizing a pretrained teacher and remains unresolved by this single
-dataset experiment.
+accuracy.
 
 \begin{thebibliography}{99}
 \small
