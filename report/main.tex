@@ -118,7 +118,7 @@ without labels to VICReg and distillation. Labels from this training
 partition were used only for the probes. The fixed test partition was
 never used for training or hyperparameter selection.
 
-\begin{figure}[H]
+\begin{figure}[htbp!]
     \centering
     \includegraphics[width=0.8\textwidth]{figures/eurosat_samples.png}
     \caption{Samples for each class from EuroSAT RGB dataset.}
@@ -450,7 +450,7 @@ draws. Teacher entries are from one fixed checkpoint and has no training-seed st
 \end{minipage}
 \end{table}
 
-\subsubsection{Label efficiency across probes.}
+\subsubsection{Label efficiency across probes}
 Figure~\ref{fig:label-efficiency} plots test accuracy against the labeled
 training fraction for all three probes. The curves follow the same pattern
 under k-NN probe and under both SVMs, so the comparison
@@ -542,7 +542,7 @@ D & DINO ViT-S/16 & 0.725 & 0.661 \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[h]
+\begin{figure}[htbp!]
 \includegraphics[width=\linewidth]{figures/tsne_projections_small.png}
 \caption{t-SNE projections for the small student.
 Each panel compares random initialization, VICReg, MLP and linear
@@ -550,7 +550,7 @@ distillation, and the fixed DINO teacher.}
 \label{fig:tsne_small}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[htbp!]
 \includegraphics[width=\linewidth]{figures/tsne_projections_large.png}
 \caption{t-SNE projections for the large student.
 Each panel compares random initialization, VICReg, MLP and linear
