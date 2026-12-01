@@ -5,6 +5,20 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 
+def get_method_label(encoder):
+    name = str(encoder).lower()
+    if "random_baseline" in name:
+        return "Random Baseline (Row A)"
+    if "vicreg" in name:
+        return "VICReg (Row B)"
+    if "distillation" in name:
+        projector = "linear" if "linear" in name else "mlp"
+        return f"Distillation - {projector.upper()} (Row C)"
+    if "dino" in name or "teacher_encoding" in name:
+        return "DINO ViT-S/16 (Row D)"
+    return str(encoder)
+
+
 def parse_args():
     parser = argparse.ArgumentParser(
         description="Plot SVM or KNN label-efficiency curves from probe summaries."
@@ -101,7 +115,7 @@ def plot_results(results, output_path, probe="linear", mean_across_seeds=False):
             marker="o",
             capsize=4,
             linewidth=2,
-            label=encoder,
+            label=get_method_label(encoder),
         )
 
     ax.set_xscale("log")
@@ -118,7 +132,7 @@ def plot_results(results, output_path, probe="linear", mean_across_seeds=False):
         else f"{title} curves"
     )
     ax.grid(True, which="both", linestyle="--", alpha=0.4)
-    ax.legend(title="Encoder")
+    ax.legend(title="Method")
     fig.tight_layout()
     fig.savefig(output_path, dpi=300, bbox_inches="tight")
     plt.close(fig)
@@ -178,7 +192,7 @@ def plot_combined_mean_curves(output_dir):
                 capsize=3,
                 linewidth=2,
                 color=color_by_encoder[encoder],
-                label=encoder,
+                label=get_method_label(encoder),
             )
         axis.set_xscale("log")
         axis.set_xticks(sorted(reference_fractions))
@@ -194,7 +208,7 @@ def plot_combined_mean_curves(output_dir):
     figure.legend(
         handles,
         labels,
-        title="Encoder",
+        title="Method",
         loc="lower center",
         ncol=3,
         bbox_to_anchor=(0.5, 0.0),
