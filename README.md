@@ -72,7 +72,7 @@ make generate-subsets
 make run-experiments
 ```
 
-6. (Optiomal) Launch Tensorboard:
+6. (Optional) Launch Tensorboard:
 ```bash
 make tensorboard
 ```
