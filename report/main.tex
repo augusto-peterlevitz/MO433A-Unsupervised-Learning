@@ -57,14 +57,7 @@ parameters. k-Means diagnostics broadly agree: distillation improves NMI and ARI
 relative to VICReg for both students, with a linear projector also exceeding the
 teacher's clustering scores for the larger student. Projector ablation does not
 identify a uniformly better mapping; the linear projector performs particularly
-well at 1\% labels, whereas MLP and linear results vary across probes and fractions.
-
-These results support teacher-feature supervision as an accuracy and label-efficiency
-benefit under the tested EuroSAT, 100-epoch, and student-size conditions. They do not
-establish a general crossover between direct training and distillation as data, epochs,
-or methods change. Nor do they establish a lower total compute cost compared to DINO pretraining: measured
-student-plus-teacher-forward compute is about 4.32 GPU-hours for the main distilled
-runs, versus about 2.27 GPU-hours for direct VICReg; Code and reproducibility materials are available at
+well at 1\% labels, whereas MLP and linear results vary across probes and fractions. Code and reproducibility materials are available at
 \url{https://github.com/augusto-peterlevitz/MO433A-Unsupervised-Learning}.
 \end{abstract}
 
@@ -82,7 +75,7 @@ different architecture.
 
 The practical question is not only whether a student can imitate a large
 teacher, but whether that extra teacher-dependent stage is better than
-training the same small encoder directly. In this work, it was compare these two choices with
+training the same small encoder directly. In this work, it was compared these two choices with
 two convolutional student sizes and four labeled-data fractions from the dataset
 EuroSAT, a remote-sensing dataset, rather than an ImageNet-derived dataset;
 the teacher was pretrained on ImageNet-1K, so the usual direct overlap
@@ -166,8 +159,7 @@ has a classification head. This single width-scaling rule keeps the
 architecture comparison controlled.
 
 \subsection{Teacher Architecture}
-The teacher is the frozen DINO ViT-S/16 checkpoint
-\texttt{dino\_deitsmall16\_pretrain.pth}, with 21,665,664 parameters and
+The teacher is the frozen DINO ViT-S/16 checkpoint, with 21,665,664 parameters and
 384-dimensional CLS-token features, trained on ImageNet-1K. The
 teacher is evaluated at 224$\times$224 with ImageNet normalization; student
 images are processed at 64$\times$64. The DINO paper reports reference
@@ -202,11 +194,11 @@ iterations, and random state 42 for every encoder.
 
 \section{Results}
 
-\subsection{Model cost and inference}
+\subsection{Model cost and latency}
 
 Table~\ref{tab:cost} reports parameter count, estimated forward FLOPs, and
 measured single-image latency. All timings were measured on an NVIDIA
-TITAN RTX, in float32, with batch size one, 50 warm-up iterations, and 200
+TITAN RTX (24 GB of total VRAM), in float32, with batch size one, 50 warm-up iterations, and 200
 timed iterations. The small student has about 73 times fewer parameters
 than the teacher; the larger student has about 18 times fewer. Their
 measured inference latency is approximately 5.5 and 5.4 times lower,
@@ -358,8 +350,7 @@ D & DINO ViT-S/16 & $9.28\pm1.32$ & 21,665,664 & 88.06 & 93.28 & 95.55 & 96.43 \
 \scriptsize
 A: random initialization; B: VICReg; C: DINO-feature distillation
 with the main MLP projector. Student entries are mean ± standard deviation over training seeds, fractions below 100\% are computed over per-seed averages across subset
-draws. Teacher entries are from one fixed checkpoint and has no training-seed standard deviation. See
-Section~\ref{sec:limitations} for the uncertainty caveat.
+draws. Teacher entries are from one fixed checkpoint and has no training-seed standard deviation. 
 \end{minipage}
 \end{table}
 
@@ -430,7 +421,7 @@ draws. Teacher entries are from one fixed checkpoint and has no training-seed st
 \subsubsection{Label efficiency across probes.}
 Figure~\ref{fig:label-efficiency} plots test accuracy against the labeled
 training fraction for all three probes. The curves follow the same pattern
-under the non-parametric k-NN probe and under both SVMs, so the comparison
+under k-NN probe and under both SVMs, so the comparison
 does not depend on the choice of classifier. Accuracy rises steeply
 between 1\% and 10\% labels and flattens afterwards: the horizontal axis
 is logarithmic, and for every student row in Tables~\ref{tab:knn},
@@ -471,32 +462,11 @@ the larger distillation advantage.
 \centering
 \includegraphics[width=\linewidth]{figures/distillation_gap_all_probes_mlp.png}
 \caption{Paired distillation accuracy gap (C--B, percentage points) for the
-MLP projector across k-NN, linear-SVM, and RBF-SVM probes. Blue and orange
-lines denote small and large students; error bars show one standard
+MLP projector across k-NN, linear-SVM, and RBF-SVM probes. Error bars show standard
 deviation across paired seeds.}
 \label{fig:gap-mlp}
 \end{figure}
 
-% \subsection{Training compute and amortization}
-
-% The measured aggregate main-run compute is 2.27 GPU-hours for direct
-% VICReg across all five student seeds. The MLP-distillation runs used 2.53
-% GPU-hours for student optimization plus 1.78 GPU-hours for teacher
-% forward passes, or 4.32 GPU-hours total. Per run, this is about 0.447
-% GPU-hours for small VICReg versus 0.495 student-training plus 0.356
-% teacher-forward GPU-hours for small distillation; corresponding large
-% values are 0.464 versus 0.525 plus 0.359 GPU-hours. The projector ablation
-% adds further runs and is not included in these main-run totals.
-
-% These are only local, measured training costs. The teacher's published
-% pretraining is the dominant historical cost and is not captured in the
-% 4.32-hour figure. Even the lower published reference (336 GPU-hours) is
-% much larger than all local student runs. It is not possible to claim an
-% end-to-end compute advantage from these experiments; such a claim would
-% require defining how teacher pretraining is amortized across downstream
-% tasks and confirming the cost of the exact checkpoint. At inference,
-% however, the teacher is no longer needed: C deploys only the student
-% backbone and is materially smaller and faster than D.
 
 \subsection{Unsupervised representation diagnostics}
 
@@ -540,7 +510,7 @@ D & DINO ViT-S/16 & 0.725 & 0.661 \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[h]
+\begin{figure}[H]
 \includegraphics[width=\linewidth]{figures/tsne_projections_small.png}
 \caption{t-SNE projections for the small student.
 Each panel compares random initialization, VICReg, MLP and linear
@@ -615,8 +585,7 @@ standard deviations are across paired-seed gaps.
 \centering
 \includegraphics[width=\linewidth]{figures/distillation_gap_all_probes_linear.png}
 \caption{Paired distillation accuracy gap (C--B, percentage points) for the
-linear projector across k-NN, linear-SVM, and RBF-SVM probes. Blue and orange
-lines denote small and large students; error bars show one standard
+linear projector across k-NN, linear-SVM, and RBF-SVM probes. Error bars show standard
 deviation across paired seeds.}
 \label{fig:gap-linear}
 \end{figure}
@@ -625,8 +594,10 @@ deviation across paired seeds.}
 The linear-SVM results favor distillation over direct VICReg for both
 students and all tested label fractions. The C--B gaps are 3.15--3.21
 percentage points (pp) for the small student and 2.29--2.69 pp for the
-larger student, and are consistently several times their seed/subset
-standard deviations. The k-NN probe gives the same overall trend, except
+larger student under the linear-SVM probe. Under the RBF-SVM probe, the
+C--B gaps are 2.91--3.90 pp for the small student and 2.06--3.23 pp for
+the larger student. Both SVM gaps are consistently several times their
+seed/subset standard deviations. The k-NN probe gives the same overall trend, except
 at 1\% labels for the larger student, where C and B tie within the
 student spread. Thus, the conclusion that distillation beats direct training
 is clear under the linear and RBF-SVM probes, while the largest model at
