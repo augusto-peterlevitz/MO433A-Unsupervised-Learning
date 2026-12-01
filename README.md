@@ -13,6 +13,12 @@ This repository reproduces an experimental comparison of unsupervised representa
 
 The implementation also includes a required MLP-versus-linear projector ablation for row C, KNN and linear/RBF-SVM probing, representation diagnostics, and experiment plots. For the complete protocol, architecture requirements, grading criteria, and research questions, see the [project specification (PDF)](./mo433_project.pdf).
 
+## Contents
+
+- [Quick Start](#quick-start) — run the complete pipeline with Make targets.
+- [Step-by-step run](#step-by-step-run) — prepare the environment, train models, extract features, run probes, and generate results.
+- [Useful Make shortcuts](#useful-make-shortcuts) — run individual stages or clean generated outputs.
+
 ## Quick Start
 
 The repository provides Make targets that run the project steps. For running the experiments pipeline **at once**, from training to generating the plots, follow these steps:
