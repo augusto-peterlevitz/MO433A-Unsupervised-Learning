@@ -43,20 +43,28 @@ This study compares direct self-supervised learning with cross-architecture
 distillation as routes to compact convolutional image representations. Two convolutional students with different sizes (0.296M and 1.182M
 parameters) were evaluated on EuroSAT RGB. Each is either trained from scratch with VICReg
 or distilled from a frozen, ImageNet-pretrained DINO ViT-S/16; a random
-initialization without training and the teacher itself were provide reference baselines. All student
-training uses the same 100-epoch and frozen features are
-evaluated with identical label subsets and linear SVM probes. Distillation
-improves linear-probe accuracy over VICReg by 3.15--3.21 percentage points
-(pp) for the small student and 2.29--2.69 pp for the larger student across
-the four label fractions. The distilled small model approaches the teacher,
-while the larger one exceeds it on this benchmark, despite having about
-18 times fewer parameters. However, teacher pretraining is a large
-unamortized cost: measured student-plus-teacher-forward compute is about
-4.32 GPU-hours for the main distilled runs, while direct VICReg runs use
-about 2.27 GPU-hours; the published DINO compute reference is hundreds of
-GPU-hours and cannot be attributed exactly to this checkpoint. These
-results support the accuracy benefit of teacher supervision under this
-budget, but do not establish that the overall detour is more compute-efficient.
+initialization without training and the teacher itself provide reference baselines. All student
+training uses the same 100-epoch budget, and frozen features are
+evaluated with identical label subsets under k-NN, linear-SVM, and RBF-SVM probes.
+Distillation improves linear-SVM accuracy over VICReg by 3.15--3.21 percentage
+points (pp) for the small student and 2.29--2.69 pp for the larger student across
+the four label fractions. The RBF-SVM gives a similar positive trend, while k-NN
+shows the distillation benefit across all but the larger student's effectively
+tied 1\% result. The distilled small model approaches the teacher, while the
+larger one exceeds it under the linear probe despite having about 18 times fewer
+parameters. k-Means diagnostics broadly agree: distillation improves NMI and ARI
+relative to VICReg for both students, with a linear projector also exceeding the
+teacher's clustering scores for the larger student. Projector ablation does not
+identify a uniformly better mapping; the linear projector performs particularly
+well at 1\% labels, whereas MLP and linear results vary across probes and fractions.
+
+These results support teacher-feature supervision as an accuracy and label-efficiency
+benefit under the tested EuroSAT, 100-epoch, and student-size conditions. They do not
+establish a general crossover between direct training and distillation as data, epochs,
+or methods change. Nor do they establish a lower total compute cost compared to DINO pretraining: measured
+student-plus-teacher-forward compute is about 4.32 GPU-hours for the main distilled
+runs, versus about 2.27 GPU-hours for direct VICReg; Code and reproducibility materials are available at
+\url{https://github.com/augusto-peterlevitz/MO433A-Unsupervised-Learning}.
 \end{abstract}
 
 \section{Introduction}
