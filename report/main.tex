@@ -156,7 +156,16 @@ $[16,32,64,128]$, and a 128-dimensional feature vector. The larger model
 uses the same topology scaled by a factor of two in width, producing
 $[32,64,128,256]$ channels and a 256-dimensional vector. Neither encoder
 has a classification head. This single width-scaling rule keeps the
-architecture comparison controlled.
+architecture comparison controlled. The $3\times3$ convolutions and four
+stages provide a lightweight hierarchy of local-to-global spatial features,
+while stride-2 downsampling from stages 2--4 reduces spatial resolution
+without increasing the student size excessively. Batch normalization and
+ReLU stabilize training and introduce non-linear feature extraction,
+respectively. Global average pooling yields a compact representation
+independent of spatial location and avoids the extra parameters of a fully
+connected head. The two width settings therefore isolate model capacity:
+the larger student can represent higher-dimensional features while preserving
+the same depth and layer type as the small student.
 
 \subsection{Teacher Architecture}
 The teacher is the frozen DINO ViT-S/16 checkpoint, with 21,665,664 parameters and
