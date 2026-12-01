@@ -190,7 +190,7 @@ python3 -m data.generate_subsets \
 | A: random initialization | `make random-baseline` | Randomly initialized student features, no training |
 | B: direct VICReg | `make train-vicreg` | Student checkpoints under `outputs/checkpoints/full/vicreg/` |
 | C: DINO distillation, MLP | `make train-distillation` | MLP-distilled checkpoints under `outputs/checkpoints/full/distillation/` |
-| C: DINO distillation, linear | `make distillation-ablation` | Linear-projector ablation checkpoints |
+| C: DINO distillation, linear | `make distillation-ablation` | Linear-projector ablation checkpoints for both student sizes under `outputs/checkpoints/full/distillation/ablation/projector_linear/` |
 | D: frozen DINO teacher | `make teacher-features` | Frozen-teacher features under `outputs/features/full/dino_vits16/` |
 
 #### 4.4.1 Random baseline
@@ -254,6 +254,13 @@ python3 -m training.train_vicreg \
 make train-distillation
 make distillation-ablation
 ```
+
+The ablation replaces the MLP projector used in the main DINO-distillation
+runs with a single linear projection, while keeping the student architectures,
+frozen DINO teacher, training configuration, and seed protocol unchanged. This
+target trains the small and large students for the required
+MLP-versus-linear comparison and writes their runs separately from the MLP
+checkpoints.
 
 **Equivalent Bash alternatives:**
 
