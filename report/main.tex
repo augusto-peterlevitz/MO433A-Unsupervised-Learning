@@ -84,6 +84,28 @@ outperforms VICReg on the tested linear probes for both students, with the
 gain generally larger for the smaller model. This is an accuracy result,
 not a claim that distillation has a lower total compute cost.
 
+\section{Related Work}
+
+Self-supervised learning has produced several approaches for obtaining
+visual representations without image labels. Contrastive methods such as
+SimCLR and BYOL learn invariances from multiple augmented views
+\cite{simclr,byol}. VICReg instead regularizes the variance, invariance,
+and covariance of the representation and provides a direct-training baseline
+for this study \cite{vicreg}. DINO shows that self-distillation in a
+teacher--student setup can yield strong ViT representations, including
+useful structure visible in clustering and transfer settings \cite{dino}.
+I-JEPA provides a complementary predictive approach: it masks large regions
+of an image and predicts the corresponding representation targets from
+visible context, avoiding pixel-level reconstruction \cite{ijepa}.
+Knowledge distillation has also been applied to compress or transfer these
+pretrained representations. SEED transfers relational knowledge from a
+self-supervised teacher, while CompRess and DisCo study self-supervised
+distillation for smaller students and lightweight encoders
+\cite{hinton,seed,compress,disco}. This work follows this line of
+cross-architecture feature distillation, but compares a frozen DINO ViT
+teacher against direct VICReg training for convolutional students of two
+capacities on EuroSAT RGB.
+
 \section{Experimental setup}
 
 \subsection{Dataset}
@@ -171,10 +193,11 @@ the same depth and layer type as the small student.
 The teacher is the frozen DINO ViT-S/16 checkpoint, with 21,665,664 parameters and
 384-dimensional CLS-token features, trained on ImageNet-1K. The
 teacher is evaluated at 224$\times$224 with ImageNet normalization; student
-images are processed at 64$\times$64. The DINO paper reports reference
-ViT-S/16 runs corresponding to 336 GPU-hours for 100 epochs and 998.4
-GPU-hours for a boosted 300-epoch run, but neither is confirmed as the
-compute cost of this exact checkpoint \cite{dino}.
+images are processed at 64$\times$64. 
+% The DINO paper reports reference
+% ViT-S/16 runs corresponding to 336 GPU-hours for 100 epochs and 998.4
+% GPU-hours for a boosted 300-epoch run, but neither is confirmed as the
+% compute cost of this exact checkpoint \cite{dino}.
 
 
 \subsection{Probes, diagnostics, and implementation}
@@ -519,7 +542,7 @@ D & DINO ViT-S/16 & 0.725 & 0.661 \\
 \end{tabular}
 \end{table}
 
-\begin{figure}[H]
+\begin{figure}[h]
 \includegraphics[width=\linewidth]{figures/tsne_projections_small.png}
 \caption{t-SNE projections for the small student.
 Each panel compares random initialization, VICReg, MLP and linear
@@ -527,7 +550,7 @@ distillation, and the fixed DINO teacher.}
 \label{fig:tsne_small}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[h]
 \includegraphics[width=\linewidth]{figures/tsne_projections_large.png}
 \caption{t-SNE projections for the large student.
 Each panel compares random initialization, VICReg, MLP and linear
@@ -636,13 +659,17 @@ preserved by cosine feature matching.
 The training cost is not favorable enough to conclude that distillation
 is cheaper overall. The five direct VICReg runs used 2.27 GPU-hours,
 whereas distillation used 2.53 GPU-hours for student optimization and
-1.78 GPU-hours for teacher forwards, for 4.32 GPU-hours in total. A further
-336--998.4 GPU-hours are associated with the relevant published DINO
-pretraining runs in the literature, although the exact cost of this
-checkpoint cannot be confirmed. This historical cost should be amortized
-across deployments, and the comparison reported here primarily supports
+1.78 GPU-hours for teacher forwards, for 4.32 GPU-hours in total. The comparison reported here primarily supports
 the accuracy benefit of the compact distilled representation rather than
 its lower total cost.
+
+% A further
+% 336--998.4 GPU-hours are associated with the relevant published DINO
+% pretraining runs in the literature, although the exact cost of this
+% checkpoint cannot be confirmed. This historical cost should be amortized
+% across deployments, and the comparison reported here primarily supports
+% the accuracy benefit of the compact distilled representation rather than
+% its lower total cost.
 
 The k-means diagnostics broadly agree with the supervised probes: C has
 higher NMI and ARI than B for both sizes, and the larger C representation
@@ -686,8 +713,7 @@ student exceeded it at every fraction. It did so with 18 times fewer
 parameters and about 5.4 times
 lower measured latency. For the cost question, distillation required
 4.32 measured GPU-hours versus 2.27 GPU-hours for the direct runs;
-teacher forwards contribute 1.78 GPU-hours, and the published DINO
-pretraining cost remains a large, separately amortized expense. Therefore,
+teacher forwards contribute 1.78 GPU-hours. Therefore,
 distillation is justified here as an accuracy benefit for compact models,
 not established as lower total compute cost.
 
