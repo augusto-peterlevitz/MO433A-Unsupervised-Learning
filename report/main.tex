@@ -152,21 +152,28 @@ initialization, direct self-supervised training, and teacher distillation.
 
 Rows B and C both use 100 epochs, batch size 64,
 AdamW with learning rate $10^{-3}$ and weight decay $10^{-4}$, cosine
-learning-rate decay, and the same 64-pixel VICReg-style augmentation
-pipeline. All student runs were performed on an NVIDIA TITAN RTX GPU
-(CUDA 12.1), with automatic mixed precision enabled. The direct baseline
-(B) uses the VICReg loss on two independently
-augmented views \cite{vicreg}. For the main distilled model (C), the first
-augmented view is shared between teacher and student; the teacher image is
-upsampled to 224 pixels. An MLP projector maps the student feature to the
-teacher's 384-dimensional feature, and the loss is one minus cosine
-similarity. The projector is discarded after training.
+learning-rate decay, and the same VICReg-style augmentation pipeline,
+implemented with Lightly 1.6.0's \texttt{VICRegTransform} at an output
+size of $64\times64$. All student runs were performed on an NVIDIA
+TITAN RTX GPU (CUDA 12.1), with automatic mixed precision enabled.
+The direct baseline (B) applies this pipeline independently to produce
+two views for the VICReg loss \cite{vicreg}. For the main distilled
+model (C), only the first of the two generated views is used, and that
+same augmented view is given to both student and teacher. The normalized
+$64\times64$ student input is upsampled to $224\times224$ for the teacher.
+An MLP projector maps the student feature to the teacher's
+384-dimensional feature, and the loss is one minus cosine similarity.
+The projector is discarded after training.
 
 Row A is the same student architecture with random initialization and no
 training. BatchNorm is kept in evaluation mode with its default running
 statistics during feature extraction. Row D is the frozen teacher itself.
 All representations are extracted using deterministic evaluation
-transforms and cached once.
+transforms and cached once. Student inputs are resized to $64$ pixels on
+the shorter side, center-cropped to $64\times64$, converted to tensors,
+and ImageNet-normalized. Teacher inputs are resized to $256$ pixels on
+the shorter side, center-cropped to $224\times224$, converted to tensors,
+and normalized with the same ImageNet statistics.
 
 
 \subsection{Student Architecture}
