@@ -150,7 +150,7 @@ teacher. Keeping the student architecture and feature-extraction procedure
 constant across the three student encoders isolates the effect of random
 initialization, direct self-supervised training, and teacher distillation.
 
-Rows B and C both use 100 epochs, batch size 64, 33,700 optimizer steps,
+Rows B and C both use 100 epochs, batch size 64,
 AdamW with learning rate $10^{-3}$ and weight decay $10^{-4}$, cosine
 learning-rate decay, and the same 64-pixel VICReg-style augmentation
 pipeline. All student runs were performed on an NVIDIA TITAN RTX GPU
@@ -475,8 +475,8 @@ in student size alone provides.
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.96\linewidth]{figures/label_efficiency_mean_curves_all_probes.png}
-\caption{Linear-SVM label-efficiency curves for all encoder and student-size
-variants. Student error bars summarize the available seed/subset evaluations;
+\caption{Label-efficiency curves for all encoder and student-size
+variants against the labeled training fraction for the three probes. Student error bars summarize the available seed/subset evaluations;
 the teacher is a single fixed checkpoint. The horizontal axis is logarithmic.}
 \label{fig:label-efficiency}
 \end{figure}
