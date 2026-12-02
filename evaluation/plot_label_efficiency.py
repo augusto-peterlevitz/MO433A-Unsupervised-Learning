@@ -7,13 +7,23 @@ import pandas as pd
 
 def get_method_label(encoder):
     name = str(encoder).lower()
+    if "small" in name:
+        student_size = "Small Student"
+    elif "large" in name or "larger" in name:
+        student_size = "Large Student"
+    else:
+        student_size = None
+
     if "random_baseline" in name:
-        return "Random Baseline (Row A)"
+        suffix = f" - {student_size}" if student_size else ""
+        return f"Random Baseline{suffix} (Row A)"
     if "vicreg" in name:
-        return "VICReg (Row B)"
+        suffix = f" - {student_size}" if student_size else ""
+        return f"VICReg{suffix} (Row B)"
     if "distillation" in name:
         projector = "linear" if "linear" in name else "mlp"
-        return f"Distillation - {projector.upper()} (Row C)"
+        suffix = f" - {student_size}" if student_size else ""
+        return f"Distillation - {projector.upper()}{suffix} (Row C)"
     if "dino" in name or "teacher_encoding" in name:
         return "DINO ViT-S/16 (Row D)"
     return str(encoder)
