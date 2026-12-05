@@ -48,7 +48,7 @@ initialization without training and the teacher itself provide reference baselin
 training uses the same 100-epoch budget, and frozen features are
 evaluated with identical label subsets under k-NN, linear-SVM, and RBF-SVM probes.
 Distillation improves linear-SVM accuracy over VICReg by 3.15--3.21 percentage
-points (pp) for the small student and 2.29--2.69 pp for the larger student across
+points (pp) for the small student and 2.30--2.69 pp for the larger student across
 the four label fractions. The RBF-SVM gives a similar positive trend, while k-NN
 shows the distillation benefit across all but the larger student's effectively
 tied 1\% result. The distilled small model approaches the teacher, while the
@@ -349,7 +349,7 @@ for both students sizes.
 
 
 For the small student, the C--B gap is 3.15--3.21 pp; for
-the larger student it is 2.29--2.69 pp. The small-model gains are
+the larger student it is 2.30--2.69 pp. The small-model gains are
 consistently larger than those of the larger model, which is consistent
 with the expectation that a teacher can be more useful when student
 capacity is constrained. The larger student nevertheless retains a clear
@@ -632,9 +632,9 @@ deviation across paired seeds.}
 
 The linear-SVM results favor distillation over direct VICReg for both
 students and all tested label fractions. The C--B gaps are 3.15--3.21
-percentage points (pp) for the small student and 2.29--2.69 pp for the
+percentage points (pp) for the small student and 2.30--2.69 pp for the
 larger student under the linear-SVM probe. Under the RBF-SVM probe, the
-C--B gaps are 2.91--3.90 pp for the small student and 2.06--3.23 pp for
+C--B gaps are 2.90--3.90 pp for the small student and 2.05--3.23 pp for
 the larger student. Both SVM gaps are consistently several times their
 seed/subset standard deviations. The k-NN probe gives the same overall trend, except
 at 1\% labels for the larger student, where C and B tie within the
@@ -654,7 +654,7 @@ students can match or exceed the teacher on linear evaluation. Compression
 therefore retains substantial probe quality on this benchmark. The larger
 student uses 18 times fewer parameters (1.182M versus 21.666M) and has
 about 5.4 times lower measured inference latency (1.73 ms versus
-9.28 ms); the small student uses 73 times fewer parameters.
+9.28 ms); the small student uses 73 times fewer parameters. It
 should not be interpreted as a universally superior representation: the
 dataset has only ten classes, the evaluation is a frozen-feature probe,
 and the larger distilled encoder has a higher feature dimension than the
